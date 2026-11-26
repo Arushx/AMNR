@@ -1,0 +1,240 @@
+@startuml use_case_1_class_diagram
+' Use Case 1: Search Stock (search by ticker or company name, view quote and price history).
+' Packages follow the Clean Architecture layers, outermost at the bottom.
+' Arrows that cross a layer always point inward (Dependency Rule):
+'   - outer classes IMPLEMENT inner interfaces (dashed, hollow triangle)  -> Dependency Inversion
+'   - inner classes never import outer ones.
+
+title Use Case 1 — Search Stock: class diagram
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #44506A
+  ArrowColor #44506A
+}
+skinparam package {
+  FontSize 14
+}
+
+hide empty members
+
+package "Entities (enterprise business rules)" as ent #FFF4DF {
+  class StockListing {
+    - symbol : String
+    - name : String
+    - exchange : String
+    + getSymbol() : String
+    + getName() : String
+    + getExchange() : String
+  }
+  class StockDirectory {
+    - listings : List<StockListing>
+    + findBySymbol(symbol : String) : StockListing
+    + searchByName(query : String, limit : int) : List<StockListing>
+  }
+  class Quote {
+    - symbol : String
+    - price : double
+    - change : double
+    - changePercent : double
+    - latestTradingDay : LocalDate
+    + getters()
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + getPoints() : List<PricePoint>
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + getters()
+  }
+}
+
+package "Use cases (application business rules)" as uc #E3F4F5 {
+  interface StockListingDataAccessInterface <<data access>> {
+    + getListings() : List<StockListing>
+  }
+  interface QuoteDataAccessInterface <<data access>> {
+    + getQuote(symbol : String) : Quote
+  }
+  interface PriceHistoryDataAccessInterface <<data access>> {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class StockDataUnavailableException <<exception>>
+
+  package "search_stock" as ss {
+    class SearchStockInputData {
+      - query : String
+      + getQuery() : String
+    }
+    interface SearchStockInputBoundary {
+      + execute(inputData : SearchStockInputData) : void
+    }
+    class SearchStockInteractor {
+      ~ {static} MAX_MATCHES : int = 5
+      - {static} TICKER_PATTERN : String
+      + execute(inputData : SearchStockInputData) : void
+      - showStock(ticker : String) : void
+      - showMatches(query : String, matches : List<StockListing>) : void
+    }
+    interface SearchStockOutputBoundary {
+      + prepareSuccessView(outputData : SearchStockOutputData) : void
+      + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
+      + prepareFailView(errorMessage : String) : void
+    }
+    class SearchStockOutputData {
+      - symbol : String
+      - price : double
+      - change : double
+      - changePercent : double
+      - latestTradingDay : LocalDate
+      - dates : List<LocalDate>
+      - closes : List<Double>
+    }
+    class SearchStockMatchesOutputData {
+      - query : String
+      - symbols : List<String>
+      - names : List<String>
+      - exchanges : List<String>
+    }
+  }
+}
+
+package "Interface adapters" as ia #EEEBFF {
+  class SearchStockController {
+    + execute(query : String) : void
+  }
+  class SearchStockPresenter {
+    + prepareSuccessView(outputData : SearchStockOutputData) : void
+    + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SearchStockViewModel {
+    + {static} VIEW_NAME : String = "search stock"
+    - state : SearchStockState
+    + getState() : SearchStockState
+    + setState(state : SearchStockState) : void
+    + addListener(listener : SearchStockViewModelListener) : void
+    + notifyStateChanged() : void
+  }
+  class SearchStockState {
+    - symbol : String
+    - priceText : String
+    - changeText : String
+    - asOfText : String
+    - up : boolean
+    - chartDates : List<LocalDate>
+    - chartCloses : List<Double>
+    - matchLabels : List<String>
+    - matchSymbols : List<String>
+    - error : String
+  }
+  interface SearchStockViewModelListener <<observer>> {
+    + stateChanged() : void
+  }
+}
+
+package "Frameworks & drivers" as fd #E6F0FB {
+  class AlphaVantageStockDataAccessObject {
+    + getQuote(symbol : String) : Quote
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class FileStockListingDataAccessObject {
+    - file : Path
+    - cached : List<StockListing>
+    + getListings() : List<StockListing>
+  }
+  class AlphaVantageClient {
+    - apiKey : String
+    - {static} MIN_GAP_MILLIS : long = 1100
+    + fetchGlobalQuote(symbol : String) : JSONObject
+    + fetchDailyTimeSeries(symbol : String) : JSONObject
+    + fetchListingStatus() : String
+    - waitForRateLimit() : void
+  }
+  class AlphaVantageParser {
+    + parseQuote(json : JSONObject) : Quote
+    + parseDailyHistory(json : JSONObject) : PriceHistory
+    + parseListings(csv : String) : List<StockListing>
+  }
+  class "SearchStockView\n(not built yet)" as SearchStockView #F2F2F2
+}
+
+package "app (Main component)" as app #F4F4F4 {
+  class AppBuilder {
+    + addSearchStockUseCase() : AppBuilder
+    + build() : JFrame
+  }
+}
+
+' ---- Entities ----
+PriceHistory "1" *-- "*" PricePoint : points
+StockDirectory "1" o-- "*" StockListing : listings
+
+' ---- Use case engine ----
+SearchStockInteractor ..|> SearchStockInputBoundary
+SearchStockInteractor --> StockListingDataAccessInterface
+SearchStockInteractor --> QuoteDataAccessInterface
+SearchStockInteractor --> PriceHistoryDataAccessInterface
+SearchStockInteractor --> SearchStockOutputBoundary
+SearchStockInteractor ..> SearchStockInputData : reads
+SearchStockInteractor ..> SearchStockOutputData : creates
+SearchStockInteractor ..> SearchStockMatchesOutputData : creates
+SearchStockInteractor ..> StockDirectory : uses
+SearchStockInteractor ..> StockDataUnavailableException : catches
+
+' ---- Interface adapters ----
+SearchStockController --> SearchStockInputBoundary
+SearchStockController ..> SearchStockInputData : creates
+SearchStockPresenter ..|> SearchStockOutputBoundary
+SearchStockPresenter --> SearchStockViewModel
+SearchStockViewModel "1" *-- "1" SearchStockState
+SearchStockViewModel o-- "*" SearchStockViewModelListener : notifies
+
+' ---- Frameworks & drivers (implement inner interfaces: DIP) ----
+AlphaVantageStockDataAccessObject ..|> QuoteDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> PriceHistoryDataAccessInterface
+FileStockListingDataAccessObject ..|> StockListingDataAccessInterface
+AlphaVantageStockDataAccessObject --> AlphaVantageClient
+AlphaVantageStockDataAccessObject --> AlphaVantageParser
+FileStockListingDataAccessObject --> AlphaVantageClient : downloads once
+FileStockListingDataAccessObject --> AlphaVantageParser
+SearchStockView ..|> SearchStockViewModelListener
+SearchStockView --> SearchStockController
+SearchStockView --> SearchStockViewModel
+
+' ---- Main component wires everything ----
+AppBuilder ..> SearchStockController : creates
+AppBuilder ..> SearchStockInteractor : creates
+AppBuilder ..> SearchStockPresenter : creates
+AppBuilder ..> AlphaVantageStockDataAccessObject : creates
+AppBuilder ..> FileStockListingDataAccessObject : creates
+
+note bottom of AlphaVantageClient
+  Free key: 25 requests/day, 1 request/second.
+  waitForRateLimit() spaces requests 1.1 s apart.
+end note
+
+note right of FileStockListingDataAccessObject
+  Persistence: the stock list (~14,500 stocks)
+  is downloaded once to data/listing_status.csv,
+  so name searches cost 0 API requests.
+end note
+
+@enduml

@@ -55,15 +55,22 @@ class LocalFinbertSentimentClassifierTest {
   @Test
   void bundledFilesAreTheOriginalsFromHuggingFace(@org.junit.jupiter.api.io.TempDir Path tmp)
       throws IOException {
-    // SHA-256 of vocab.txt and config.json in Xenova/finbert at the pinned commit.
+    // SHA-256 of vocab.txt and config.json in Xenova/finbert at the pinned commit. If this fails
+    // on Windows, Git probably changed the line endings: .gitattributes prevents that, but files
+    // checked out before it existed must be checked out again (see the message).
+    final String hint =
+        " (if Git converted line endings: delete src/main/resources/finbert/vocab.txt and"
+            + " config.json, run `git checkout -- src/main/resources/finbert`, then rebuild)";
     assertEquals("07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
         FinbertModelFiles.saveWithChecksum(
             getClass().getResourceAsStream(LocalFinbertSentimentClassifier.VOCAB_RESOURCE),
-            tmp.resolve("vocab")));
+            tmp.resolve("vocab")),
+        "vocab.txt is not byte-for-byte the original" + hint);
     assertEquals("3629c9707884176d61af8452d8779ee167169db85d81e2183afe939a88c483b8",
         FinbertModelFiles.saveWithChecksum(
             getClass().getResourceAsStream(LocalFinbertSentimentClassifier.CONFIG_RESOURCE),
-            tmp.resolve("config")));
+            tmp.resolve("config")),
+        "config.json is not byte-for-byte the original" + hint);
   }
 
   @Test

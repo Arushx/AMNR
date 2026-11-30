@@ -756,3 +756,26 @@ Still unsupported: Windows on ARM laptops (rare). Those get the keyword fallback
 - "Pure Java" libraries run anywhere; libraries with native code only run where they ship a build. Always check the supported platforms before adding one.
 - Simulating a failure (`-Dos.arch`) can find bugs that tests on your own computer never will.
 - Catching an exception once isn't enough if the next call throws a *different* one.
+
+---
+
+## 39. Use Case 7 UML and sequence diagrams (2026-11-30)
+
+**Added (`plantuml/`, on the `use-case-7-uml` branch):**
+- `use_case_7_class_diagram.puml`: all 37 types with every field, constructor and method, in the course's Clean Architecture colours.
+  - It includes the Use Case 1 class that uses us (`SearchStockInteractor` → `RelatedStockFinder`) as a name-only box.
+- `use_case_7_sequence_diagram.puml`: "best selling oil stocks" from the view to the screen. Every arrow is a real method call; getters and setters are summarised in notes.
+- SVG images of both in `plantuml/images/`, saved at 3× size like Use Case 1's.
+
+**How:**
+- The member lists were generated from the Java source by a small script, then checked by rendering them.
+- Rendering caught three bugs in my generator:
+  - it treated `//` inside `"https://..."` as a comment;
+  - it missed enum constants with no trailing `;`;
+  - an enum constructor is always private.
+- I tried invisible "stacking" links to make the diagram narrower. They made it taller without making it narrower, so I removed them.
+
+**Learned:**
+- **Diagrams from code:** generating member lists from the source keeps the diagram exactly true to the code.
+- **Always look at the render:** each bug only showed up in the picture.
+- **Diagrams live on their own branches:** `use-case-1-uml` and `use-case-7-uml`, separate from the feature code.

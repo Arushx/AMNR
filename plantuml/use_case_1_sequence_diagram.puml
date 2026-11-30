@@ -1,110 +1,51 @@
-@startuml use_case_1_sequence_diagram
-' Use Case 1: Search Stock. What happens when the user searches, from the view
-' through every Clean Architecture layer and back.
-' Participants are grouped by layer (left = outer, middle = inner).
+@startuml
+' Use Case 1: Search Stock. Main scenario: the user searches for a ticker.
+' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
+' participants are "name: Type", and new objects appear with "create".
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
 
-title Use Case 1 — Search Stock: sequence diagram
-
-skinparam shadowing false
-skinparam sequenceMessageAlign left
-skinparam responseMessageBelowArrow true
-skinparam ParticipantPadding 10
-skinparam BoxPadding 8
-autonumber
+title Use Case 1: Search Stock
 
 actor User
-box "Frameworks & drivers: view" #E6F0FB
-  participant "SearchStockView\n(not built yet)" as View
-end box
-box "Interface adapters" #EEEBFF
-  participant SearchStockController as Controller
-  participant SearchStockPresenter as Presenter
-  participant SearchStockViewModel as ViewModel
-end box
-box "Use cases" #E3F4F5
-  participant SearchStockInteractor as Interactor
-end box
-box "Entities" #FFF4DF
-  participant StockDirectory as Directory
-end box
-box "Frameworks & drivers: data access" #E6F0FB
-  participant FileStockListingDataAccessObject as ListingDAO
-  participant AlphaVantageStockDataAccessObject as StockDAO
-  participant AlphaVantageClient as Client
-  participant AlphaVantageParser as Parser
-end box
+participant "view: SearchStockView" as View
+participant "controller: SearchStockController" as Controller
+participant "interactor: SearchStockInteractor" as Interactor
+participant "listings: FileStockListingDataAccessObject" as Listings
+participant "stockData: AlphaVantageStockDataAccessObject" as StockData
+participant "presenter: SearchStockPresenter" as Presenter
+participant "viewModel: SearchStockViewModel" as ViewModel
 
-User -> View : types "AAPL" or "apple"
-note over View
-  The search uses the network, so the view runs it
-  off the Swing event thread (SwingWorker).
-end note
-View -> Controller : execute(query)
-Controller -> Interactor : execute(new SearchStockInputData(query))
+User -> View: types "AAPL" and presses Search
+View -> Controller: execute("AAPL")
 
-alt blank query
-  Interactor -> Presenter : prepareFailView("Please enter a ticker symbol or company name.")
-else query given
-  Interactor -> ListingDAO : getListings()
-  alt list already in memory or saved in data/listing_status.csv
-    ListingDAO --> Interactor : List<StockListing>
-  else first run: no saved file
-    ListingDAO -> Client : fetchListingStatus()
-    Client --> ListingDAO : CSV text (1 API request)
-    ListingDAO -> Parser : parseListings(csv)
-    Parser --> ListingDAO : List<StockListing>
-    ListingDAO -> ListingDAO : save file, keep in memory
-    ListingDAO --> Interactor : List<StockListing>
-  end
-  Interactor -> Directory : new StockDirectory(listings)
+create participant "input: SearchStockInputData" as Input
+Controller -> Input: SearchStockInputData("AAPL")
+Controller -> Interactor: execute(input)
 
-  alt known ticker, e.g. "AAPL"
-    Interactor -> Directory : findBySymbol("AAPL")
-    Directory --> Interactor : StockListing
-    group showStock("AAPL"): 2 API requests
-      Interactor -> StockDAO : getQuote("AAPL")
-      StockDAO -> Client : fetchGlobalQuote("AAPL")
-      note right of Client : waitForRateLimit():\nat most 1 request per second
-      Client --> StockDAO : JSON
-      StockDAO -> Parser : parseQuote(json)
-      Parser --> StockDAO : Quote
-      StockDAO --> Interactor : Quote
-      Interactor -> StockDAO : getDailyHistory("AAPL")
-      StockDAO -> Client : fetchDailyTimeSeries("AAPL")
-      Client --> StockDAO : JSON (last 100 trading days)
-      StockDAO -> Parser : parseDailyHistory(json)
-      Parser --> StockDAO : PriceHistory (oldest first)
-      StockDAO --> Interactor : PriceHistory
-      Interactor -> Interactor : build SearchStockOutputData\n(price, change, dates, closes)
-      Interactor -> Presenter : prepareSuccessView(outputData)
-      Presenter -> Presenter : format "$247.13", "+2.46 (+1.01%)",\n"As of Nov 13, 2026"
-    end
-  else company name, e.g. "apple"
-    Interactor -> Directory : searchByName("apple", 5)
-    Directory --> Interactor : top 5 matches, best first
-    Interactor -> Presenter : prepareMatchesView(matchesOutputData)
-    Presenter -> Presenter : labels like "AAPL  Apple Inc  (NASDAQ)"
-  else no name matches, but looks like a ticker (e.g. "SHOP.TO")
-    Interactor -> Interactor : showStock(query) as above
-  else nothing matches
-    Interactor -> Presenter : prepareFailView("No stocks match ...")
-  end
-end
+Interactor -> Listings: getListings()
+Listings --> Interactor: listings (saved file, no API request)
 
-opt any data access step throws StockDataUnavailableException\n(no network, unknown symbol, daily limit reached)
-  Interactor -> Presenter : prepareFailView(message)
-end
+create participant "directory: StockDirectory" as Directory
+Interactor -> Directory: StockDirectory(listings)
+Interactor -> Directory: findBySymbol("AAPL")
+Directory --> Interactor: Apple Inc
 
-Presenter -> ViewModel : setState(state)
-Presenter -> ViewModel : notifyStateChanged()
-ViewModel -> View : stateChanged()  (Observer)
-View -> View : redraw on the Swing event thread:\nprice, change, chart, or "Did you mean" list, or error
-View --> User : shows the result
+Interactor -> StockData: getQuote("AAPL")
+StockData --> Interactor: quote
+Interactor -> StockData: getDailyHistory("AAPL")
+StockData --> Interactor: history (last 100 days)
 
-opt user picks one of the "Did you mean" matches
-  User -> View : clicks "AAPL  Apple Inc"
-  View -> Controller : execute("AAPL")
-  note over Controller, Interactor : same flow again, now taking the "known ticker" branch
-end
+create participant "output: SearchStockOutputData" as Output
+Interactor -> Output: SearchStockOutputData(quote, history)
+Interactor -> Presenter: prepareSuccessView(output)
+
+Presenter -> ViewModel: setState(price, change, chart)
+Presenter -> ViewModel: notifyStateChanged()
+ViewModel -> View: stateChanged()
+
+View --> User: shows price, change and chart
 
 @enduml

@@ -1,0 +1,146 @@
+@startuml
+' Use Case 1: Search Stock. The use case layer with every field and method.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml).
+skinparam dpi 150
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 1: Application Business Rules (all members)
+
+package "Interface Adapters" as IA #lightgreen {
+  class SearchStockController
+  class SearchStockPresenter
+}
+
+package "Application Business Rules" as ABR #pink {
+  interface SearchStockInputBoundary {
+    + execute(inputData : SearchStockInputData) : void
+  }
+  class SearchStockInputData {
+    - query : String
+    + SearchStockInputData(query : String)
+    + getQuery() : String
+  }
+  class SearchStockInteractor {
+    ~ {static} MAX_MATCHES : int = 5
+    - {static} TICKER_PATTERN : String
+    - listingDataAccess : StockListingDataAccessInterface
+    - quoteDataAccess : QuoteDataAccessInterface
+    - historyDataAccess : PriceHistoryDataAccessInterface
+    - presenter : SearchStockOutputBoundary
+    + SearchStockInteractor(listingDataAccess : StockListingDataAccessInterface,
+    {method}      quoteDataAccess : QuoteDataAccessInterface,
+    {method}      historyDataAccess : PriceHistoryDataAccessInterface,
+    {method}      presenter : SearchStockOutputBoundary)
+    + execute(inputData : SearchStockInputData) : void
+    - showStock(ticker : String) : void
+    - showMatches(query : String, matches : List<StockListing>) : void
+  }
+  interface SearchStockOutputBoundary {
+    + prepareSuccessView(outputData : SearchStockOutputData) : void
+    + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SearchStockOutputData {
+    - symbol : String
+    - price : double
+    - change : double
+    - changePercent : double
+    - latestTradingDay : LocalDate
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    + SearchStockOutputData(symbol : String,
+    {method}      price : double,
+    {method}      change : double,
+    {method}      changePercent : double,
+    {method}      latestTradingDay : LocalDate,
+    {method}      dates : List<LocalDate>,
+    {method}      closes : List<Double>)
+    + getSymbol() : String
+    + getPrice() : double
+    + getChange() : double
+    + getChangePercent() : double
+    + getLatestTradingDay() : LocalDate
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+  }
+  class SearchStockMatchesOutputData {
+    - query : String
+    - symbols : List<String>
+    - names : List<String>
+    - exchanges : List<String>
+    + SearchStockMatchesOutputData(query : String,
+    {method}      symbols : List<String>,
+    {method}      names : List<String>,
+    {method}      exchanges : List<String>)
+    + getQuery() : String
+    + getSymbols() : List<String>
+    + getNames() : List<String>
+    + getExchanges() : List<String>
+  }
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  interface QuoteDataAccessInterface {
+    + getQuote(symbol : String) : Quote
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class StockDirectory
+}
+
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class FileStockListingDataAccessObject
+  class AlphaVantageStockDataAccessObject
+}
+
+' Invisible links stack classes into columns (as in the course notes' ca.puml).
+SearchStockInputBoundary -[hidden]down- SearchStockInputData
+SearchStockInputData -[hidden]down- StockDataUnavailableException
+SearchStockOutputBoundary -[hidden]down- SearchStockOutputData
+SearchStockOutputData -[hidden]down- SearchStockMatchesOutputData
+StockListingDataAccessInterface -[hidden]down- QuoteDataAccessInterface
+QuoteDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+
+SearchStockController --> SearchStockInputBoundary
+SearchStockController --> SearchStockInputData
+SearchStockPresenter ..|> SearchStockOutputBoundary
+SearchStockPresenter --> SearchStockOutputData
+SearchStockInteractor ..|> SearchStockInputBoundary
+SearchStockInteractor --> SearchStockOutputBoundary
+SearchStockInteractor --> SearchStockOutputData
+SearchStockInteractor --> SearchStockMatchesOutputData
+SearchStockInteractor --> StockListingDataAccessInterface
+SearchStockInteractor --> QuoteDataAccessInterface
+SearchStockInteractor --> PriceHistoryDataAccessInterface
+SearchStockInteractor --> StockDirectory
+FileStockListingDataAccessObject ..|> StockListingDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> QuoteDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> PriceHistoryDataAccessInterface
+
+@enduml

@@ -322,37 +322,35 @@ AlphaVantageParser -[hidden]down- AlphaVantageException
 Main -[hidden]down- AppBuilder
 
 ' ============================== Relationships ==============================
-' Main component builds everything
-Main ..> AppBuilder : creates
+' Plain arrows, as in the course notes: --> uses, ..|> implements.
+
+' Main component
+Main --> AppBuilder
 AppBuilder --> SearchStockViewModel
 AppBuilder --> SearchStockController
-AppBuilder ..> SearchStockPresenter : creates
-AppBuilder ..> SearchStockInteractor : creates
-AppBuilder ..> AlphaVantageStockDataAccessObject : creates
-AppBuilder ..> FileStockListingDataAccessObject : creates
 
 ' Interface adapters
 SearchStockController --> SearchStockInputBoundary
-SearchStockController ..> SearchStockInputData : creates
+SearchStockController --> SearchStockInputData
 SearchStockPresenter ..|> SearchStockOutputBoundary
+SearchStockPresenter --> SearchStockOutputData
 SearchStockPresenter --> SearchStockViewModel
 SearchStockViewModel --> SearchStockState
-SearchStockViewModel --> "*" SearchStockViewModelListener : notifies
+SearchStockViewModel --> SearchStockViewModelListener
 
 ' Application business rules
 SearchStockInteractor ..|> SearchStockInputBoundary
 SearchStockInteractor --> SearchStockOutputBoundary
+SearchStockInteractor --> SearchStockOutputData
+SearchStockInteractor --> SearchStockMatchesOutputData
 SearchStockInteractor --> StockListingDataAccessInterface
 SearchStockInteractor --> QuoteDataAccessInterface
 SearchStockInteractor --> PriceHistoryDataAccessInterface
-SearchStockInteractor ..> SearchStockOutputData : creates
-SearchStockInteractor ..> SearchStockMatchesOutputData : creates
-SearchStockInteractor ..> StockDirectory : creates
-SearchStockInteractor ..> StockDataUnavailableException : catches
+SearchStockInteractor --> StockDirectory
 
 ' Enterprise business rules
-StockDirectory --> "*" StockListing
-PriceHistory --> "*" PricePoint
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
 
 ' Data access implements the use case's interfaces (Dependency Inversion)
 FileStockListingDataAccessObject ..|> StockListingDataAccessInterface
@@ -362,12 +360,5 @@ FileStockListingDataAccessObject --> AlphaVantageClient
 FileStockListingDataAccessObject --> AlphaVantageParser
 AlphaVantageStockDataAccessObject --> AlphaVantageClient
 AlphaVantageStockDataAccessObject --> AlphaVantageParser
-FileStockListingDataAccessObject ..> StockDataUnavailableException : throws
-AlphaVantageStockDataAccessObject ..> StockDataUnavailableException : throws
-AlphaVantageClient ..> AlphaVantageException : throws
-AlphaVantageParser ..> AlphaVantageException : throws
-AlphaVantageParser ..> Quote : creates
-AlphaVantageParser ..> PriceHistory : creates
-AlphaVantageParser ..> StockListing : creates
 
 @enduml

@@ -1,11 +1,13 @@
 package use_case.search_stock;
 
 import entity.PriceHistory;
+import entity.PriceMovement;
 import entity.PricePoint;
 import entity.Quote;
 import entity.StockDirectory;
 import entity.StockListing;
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import use_case.PriceHistoryDataAccessInterface;
@@ -22,6 +24,10 @@ import use_case.StockListingDataAccessInterface;
  *   <li>Anything else ("apple") is searched as a company name, and the top matches are shown for
  *       the user to pick from. Picking one searches again with its ticker.
  * </ul>
+ *
+ * <p>When the input data has a range, such as six months, only the prices from that far back
+ * before the latest price are returned, with the range's change, high and low. Changing the range
+ * runs the use case again with the same ticker.
  *
  * <p>It only knows the data access interfaces, never where the data comes from.
  */
@@ -64,6 +70,7 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
       presenter.prepareFailView("Please enter a ticker symbol or company name.");
       return;
     }
+    final Period range = inputData.getRange();
     final String upper = query.toUpperCase();
     final boolean looksLikeTicker = upper.matches(TICKER_PATTERN);
 
@@ -73,7 +80,7 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
     } catch (StockDataUnavailableException e) {
       // Without the stock list we can still try a ticker directly, but not a name search.
       if (looksLikeTicker) {
-        showStock(upper);
+        showStock(upper, range);
       } else {
         presenter.prepareFailView(e.getMessage());
       }
@@ -81,7 +88,7 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
     }
 
     if (looksLikeTicker && directory.findBySymbol(upper) != null) {
-      showStock(upper);
+      showStock(upper, range);
       return;
     }
 
@@ -90,16 +97,20 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
       showMatches(query, matches);
     } else if (looksLikeTicker) {
       // Not in our US list and no name matches: it may still be a valid ticker elsewhere.
-      showStock(upper);
+      showStock(upper, range);
     } else {
       presenter.prepareFailView("No stocks match \"" + query + "\".");
     }
   }
 
   /** Gets the quote and history for a ticker and reports them. */
-  private void showStock(String ticker) {
+  private void showStock(String ticker, Period range) {
     final Quote quote;
     final PriceHistory history;
+    // TODO Every date-range change on the Watchlist runs this again, re-fetching the quote and
+    //  the whole daily history (2 Alpha Vantage calls, of ~25 a day on the free tier). Wrap the
+    //  price-history data access in a caching DAO, like CachingNewsDataAccessObject, so a range
+    //  change reuses the history already fetched.
     try {
       quote = quoteDataAccess.getQuote(ticker);
       history = historyDataAccess.getDailyHistory(ticker);
@@ -108,12 +119,25 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
       return;
     }
 
+    // The range counts back from the latest price, e.g. the last six months of prices.
+    PriceHistory shown = history;
+    if (range != null && !history.isEmpty()) {
+      final LocalDate end = history.getLatest().getDate();
+      shown = history.between(end.minus(range), end);
+    }
     final List<LocalDate> dates = new ArrayList<>();
     final List<Double> closes = new ArrayList<>();
-    for (PricePoint point : history.getPoints()) {
+    for (PricePoint point : shown.getPoints()) {
       dates.add(point.getDate());
       closes.add(point.getClose());
     }
+
+    // A change needs a first and a last day, so the stats need at least two days in the range.
+    final boolean hasRangeStats = shown.getPoints().size() >= 2;
+    final double rangeChangePercent =
+        hasRangeStats ? PriceMovement.of(shown).getChangePercent() : 0;
+    final double rangeHigh = hasRangeStats ? shown.getHighestClose().getClose() : 0;
+    final double rangeLow = hasRangeStats ? shown.getLowestClose().getClose() : 0;
 
     presenter.prepareSuccessView(
         new SearchStockOutputData(
@@ -123,10 +147,13 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
             quote.getChangePercent(),
             quote.getLatestTradingDay(),
             dates,
-            closes));
+            closes,
+            hasRangeStats,
+            rangeChangePercent,
+            rangeHigh,
+            rangeLow));
   }
 
-  /** Reports the name matches for the user to choose from. */
   private void showMatches(String query, List<StockListing> matches) {
     final List<String> symbols = new ArrayList<>();
     final List<String> names = new ArrayList<>();

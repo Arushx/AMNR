@@ -19,6 +19,8 @@ public class Main {
           Theme.install();
           final JFrame application =
               new AppBuilder()
+                  .addSearchStockUseCase()
+                  .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
                   .build();

@@ -1,7 +1,8 @@
 @startuml
 ' Use Case 1: Search Stock. Main scenario: the user searches for a ticker.
 ' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
-' participants are "name: Type", and new objects appear with "create".
+' participants are "name: Type", new objects appear with "create", every solid arrow is a real
+' method call from the code, and every dashed arrow is the value it returns.
 skinparam dpi 150
 skinparam defaultFontSize 14
 skinparam titleFontSize 24
@@ -13,39 +14,60 @@ actor User
 participant "view: SearchStockView" as View
 participant "controller: SearchStockController" as Controller
 participant "interactor: SearchStockInteractor" as Interactor
-participant "listings: FileStockListingDataAccessObject" as Listings
-participant "stockData: AlphaVantageStockDataAccessObject" as StockData
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "stockDataAccess: AlphaVantageStockDataAccessObject" as StockData
 participant "presenter: SearchStockPresenter" as Presenter
 participant "viewModel: SearchStockViewModel" as ViewModel
 
-User -> View: types "AAPL" and presses Search
+User -> View: search for "AAPL"
 View -> Controller: execute("AAPL")
 
-create participant "input: SearchStockInputData" as Input
+create participant "inputData: SearchStockInputData" as Input
 Controller -> Input: SearchStockInputData("AAPL")
-Controller -> Interactor: execute(input)
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getQuery()
+Input --> Interactor: "AAPL"
 
 Interactor -> Listings: getListings()
-Listings --> Interactor: listings (saved file, no API request)
+Listings --> Interactor: listings
 
 create participant "directory: StockDirectory" as Directory
 Interactor -> Directory: StockDirectory(listings)
 Interactor -> Directory: findBySymbol("AAPL")
-Directory --> Interactor: Apple Inc
+Directory --> Interactor: listing
 
 Interactor -> StockData: getQuote("AAPL")
 StockData --> Interactor: quote
 Interactor -> StockData: getDailyHistory("AAPL")
-StockData --> Interactor: history (last 100 days)
+StockData --> Interactor: history
 
-create participant "output: SearchStockOutputData" as Output
-Interactor -> Output: SearchStockOutputData(quote, history)
-Interactor -> Presenter: prepareSuccessView(output)
+participant "history: PriceHistory" as History
+Interactor -> History: getPoints()
+History --> Interactor: points
+note over Interactor
+  For each point: getDate() and getClose()
+  are added to the dates and closes lists.
+  symbol, price, change, changePercent and
+  latestTradingDay come from quote's getters.
+end note
 
-Presenter -> ViewModel: setState(price, change, chart)
+create participant "outputData: SearchStockOutputData" as Output
+Interactor -> Output: SearchStockOutputData(symbol, price, change,\nchangePercent, latestTradingDay, dates, closes)
+Interactor -> Presenter: prepareSuccessView(outputData)
+
+create participant "state: SearchStockState" as State
+Presenter -> State: SearchStockState()
+note over Presenter
+  Reads outputData with its getters and calls
+  setSymbol, setPriceText("$247.13"), setChangeText,
+  setAsOfText, setUp, setChartDates, setChartCloses.
+end note
+Presenter -> ViewModel: setState(state)
 Presenter -> ViewModel: notifyStateChanged()
 ViewModel -> View: stateChanged()
+View -> ViewModel: getState()
+ViewModel --> View: state
 
-View --> User: shows price, change and chart
+View --> User: show price, change and chart
 
 @enduml

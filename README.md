@@ -95,17 +95,13 @@ The latest price of a stock and how much it moved since the previous close.
 **Setup:** set your key in the environment variable `ALPHA_VANTAGE_API_KEY` (for example in IntelliJ: *Run* → *Edit Configurations* → *Environment variables*). Never commit a key.
 ---
 ## Design Diagrams
-Diagrams are written in PlantUML in the `plantuml/` folder, with rendered images in `plantuml/images/` (SVG stays sharp at any zoom; PNG for slides). To edit one, open the `.puml` file in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
+Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
 
 ### UML Class Diagram
 - Use Case 1 (Search Stock): [`plantuml/use_case_1_class_diagram.puml`](plantuml/use_case_1_class_diagram.puml)
 
-![Use Case 1 class diagram](plantuml/images/use_case_1_class_diagram.svg)
-
 ### Sequence Diagrams
 - Use Case 1 (Search Stock): [`plantuml/use_case_1_sequence_diagram.puml`](plantuml/use_case_1_sequence_diagram.puml)
-
-![Use Case 1 sequence diagram](plantuml/images/use_case_1_sequence_diagram.svg)
 ---
 ## How to Run
 Requires JDK 11+ and Maven.

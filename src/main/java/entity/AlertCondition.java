@@ -1,9 +1,9 @@
 package entity;
 
-/** Which way the price has to move to reach a {@link PriceTarget}. */
+/** Which way the user wants the price to reach a {@link PriceTarget}. Chosen by the user. */
 public enum AlertCondition {
-  /** The target is above the starting price; it is reached when the price rises to it. */
-  ABOVE,
-  /** The target is below the starting price; it is reached when the price falls to it. */
-  BELOW
+  /** Alert when the price comes up from below and reaches the target. */
+  FROM_BELOW,
+  /** Alert when the price comes down from above and reaches the target. */
+  FROM_ABOVE
 }

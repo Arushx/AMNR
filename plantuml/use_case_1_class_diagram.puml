@@ -2,7 +2,7 @@
 ' Use Case 1: Search Stock. Every class in the use case, with all fields, constructors and methods.
 ' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
 ' the same Clean Architecture layer names and colours, white classes with black borders,
-' + public, - private, ~ package-private, # protected, {static} for static members.
+' + public, - private, ~ package-private, # protected, for static members.
 skinparam dpi 150
 skinparam nodesep 50
 skinparam ranksep 70
@@ -30,11 +30,11 @@ title Use Case 1: Search Stock
 ' ============================== Frameworks & Drivers: Main ==============================
 package "Frameworks & Drivers (Main)" as FDM #lightblue {
   class Main {
-    + {static} main(args : String[]) : void
+    + main(args : String[]) : void
   }
   class AppBuilder {
-    - {static} TITLE : String = "AMNR"
-    - {static} LISTING_FILE : Path = data/listing_status.csv
+    - TITLE : String = "AMNR"
+    - LISTING_FILE : Path = data/listing_status.csv
     - cardLayout : CardLayout
     - cardPanel : JPanel
     - searchStockViewModel : SearchStockViewModel
@@ -56,7 +56,7 @@ package "Interface Adapters" as IA #lightgreen {
     + execute(query : String) : void
   }
   class SearchStockPresenter {
-    - {static} AS_OF_FORMAT : DateTimeFormatter
+    - AS_OF_FORMAT : DateTimeFormatter
     - viewModel : SearchStockViewModel
     + SearchStockPresenter(viewModel : SearchStockViewModel)
     + prepareSuccessView(outputData : SearchStockOutputData) : void
@@ -64,7 +64,7 @@ package "Interface Adapters" as IA #lightgreen {
     + prepareFailView(errorMessage : String) : void
   }
   class SearchStockViewModel {
-    + {static} VIEW_NAME : String = "search stock"
+    + VIEW_NAME : String = "search stock"
     - listeners : List<SearchStockViewModelListener>
     - state : SearchStockState
     + getState() : SearchStockState
@@ -120,8 +120,8 @@ package "Application Business Rules" as ABR #pink {
     + getQuery() : String
   }
   class SearchStockInteractor {
-    ~ {static} MAX_MATCHES : int = 5
-    - {static} TICKER_PATTERN : String
+    ~ MAX_MATCHES : int = 5
+    - TICKER_PATTERN : String
     - listingDataAccess : StockListingDataAccessInterface
     - quoteDataAccess : QuoteDataAccessInterface
     - historyDataAccess : PriceHistoryDataAccessInterface
@@ -193,13 +193,13 @@ package "Application Business Rules" as ABR #pink {
 ' ============================== Enterprise Business Rules ==============================
 package "Enterprise Business Rules" as EBR #lightyellow {
   class StockDirectory {
-    - {static} NO_MATCH : int = Integer.MAX_VALUE
+    - NO_MATCH : int = Integer.MAX_VALUE
     - listings : List<StockListing>
     - bySymbol : Map<String, StockListing>
     + StockDirectory(listings : List<StockListing>)
     + findBySymbol(symbol : String) : StockListing
     + searchByName(query : String, limit : int) : List<StockListing>
-    - {static} rank(listing : StockListing, text : String) : int
+    - rank(listing : StockListing, text : String) : int
   }
   class StockListing {
     - symbol : String
@@ -284,8 +284,8 @@ package "Frameworks & Drivers (Data Access)" as FD #lightblue {
     + getDailyHistory(symbol : String) : PriceHistory
   }
   class AlphaVantageClient {
-    - {static} BASE_URL : String
-    - {static} MIN_GAP_MILLIS : long = 1100
+    - BASE_URL : String
+    - MIN_GAP_MILLIS : long = 1100
     - apiKey : String
     - httpClient : OkHttpClient
     - lastRequestMillis : long
@@ -297,25 +297,25 @@ package "Frameworks & Drivers (Data Access)" as FD #lightblue {
     - buildUrl(function : String, paramName : String, paramValue : String) : HttpUrl
     - send(url : HttpUrl) : String
     - waitForRateLimit() : void
-    - {static} parseAndCheck(text : String) : JSONObject
-    ~ {static} checkForApiError(json : JSONObject) : void
+    - parseAndCheck(text : String) : JSONObject
+    ~ checkForApiError(json : JSONObject) : void
   }
   class AlphaVantageParser {
-    - {static} GLOBAL_QUOTE : String = "Global Quote"
-    - {static} QUOTE_SYMBOL : String = "01. symbol"
-    - {static} QUOTE_PRICE : String = "05. price"
-    - {static} QUOTE_DAY : String = "07. latest trading day"
-    - {static} QUOTE_CHANGE : String = "09. change"
-    - {static} QUOTE_CHANGE_PERCENT : String = "10. change percent"
-    - {static} META_DATA : String = "Meta Data"
-    - {static} META_SYMBOL : String = "2. Symbol"
-    {field} - {static} DAILY_SERIES : String = "Time Series (Daily)"
-    - {static} OPEN : String = "1. open"
-    - {static} HIGH : String = "2. high"
-    - {static} LOW : String = "3. low"
-    - {static} CLOSE : String = "4. close"
-    - {static} VOLUME : String = "5. volume"
-    - {static} LISTING_HEADER : String = "symbol,name,exchange"
+    - GLOBAL_QUOTE : String = "Global Quote"
+    - QUOTE_SYMBOL : String = "01. symbol"
+    - QUOTE_PRICE : String = "05. price"
+    - QUOTE_DAY : String = "07. latest trading day"
+    - QUOTE_CHANGE : String = "09. change"
+    - QUOTE_CHANGE_PERCENT : String = "10. change percent"
+    - META_DATA : String = "Meta Data"
+    - META_SYMBOL : String = "2. Symbol"
+    {field} - DAILY_SERIES : String = "Time Series (Daily)"
+    - OPEN : String = "1. open"
+    - HIGH : String = "2. high"
+    - LOW : String = "3. low"
+    - CLOSE : String = "4. close"
+    - VOLUME : String = "5. volume"
+    - LISTING_HEADER : String = "symbol,name,exchange"
     + parseQuote(json : JSONObject) : Quote
     + parseDailyHistory(json : JSONObject) : PriceHistory
     + parseListings(csv : String) : List<StockListing>

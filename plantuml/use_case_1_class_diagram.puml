@@ -302,6 +302,25 @@ package "Frameworks & Drivers (Data Access)" as FD #lightblue {
   }
 }
 
+' ============================== Layout ==============================
+' Invisible links stack classes into columns, as the course notes do in ca.puml,
+' so the diagram is roughly screen-shaped instead of one very wide row.
+SearchStockController -[hidden]down- SearchStockPresenter
+SearchStockPresenter -[hidden]down- SearchStockViewModel
+SearchStockInputBoundary -[hidden]down- SearchStockInputData
+SearchStockInputData -[hidden]down- StockDataUnavailableException
+SearchStockOutputBoundary -[hidden]down- SearchStockOutputData
+SearchStockOutputData -[hidden]down- SearchStockMatchesOutputData
+StockListingDataAccessInterface -[hidden]down- QuoteDataAccessInterface
+QuoteDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+StockDirectory -[hidden]down- StockListing
+Quote -[hidden]down- PriceHistory
+PriceHistory -[hidden]down- PricePoint
+FileStockListingDataAccessObject -[hidden]down- AlphaVantageStockDataAccessObject
+AlphaVantageClient -[hidden]down- AlphaVantageParser
+AlphaVantageParser -[hidden]down- AlphaVantageException
+Main -[hidden]down- AppBuilder
+
 ' ============================== Relationships ==============================
 ' Main component builds everything
 Main ..> AppBuilder : creates

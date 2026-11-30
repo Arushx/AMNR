@@ -3,6 +3,7 @@ package app;
 import data_access.AlphaVantageClient;
 import data_access.AlphaVantageParser;
 import data_access.AlphaVantageStockDataAccessObject;
+import data_access.CachingPriceHistoryDataAccessObject;
 import data_access.FileStockListingDataAccessObject;
 import data_access.SqliteUserDataAccessObject;
 import data_access.SqliteWatchlistDataAccessObject;
@@ -101,6 +102,13 @@ public class AppBuilder {
   private final SearchStockViewModel searchStockViewModel = new SearchStockViewModel();
   private SearchStockController searchStockController;
 
+  /**
+   * Price histories fetched by Search Stock, kept so a later use case on the same stock (e.g. the
+   * price alert replay) reuses them instead of calling the API again. Set by {@link
+   * #addSearchStockUseCase()}.
+   */
+  private CachingPriceHistoryDataAccessObject priceHistoryDataAccess;
+
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
 
@@ -191,6 +199,9 @@ public class AppBuilder {
    * The search view (added separately) uses {@link #searchStockViewModel} to display results and
    * {@link #searchStockController} to start a search.
    *
+   * <p>Price histories go through {@link #priceHistoryDataAccess}, so each one the search fetches
+   * is kept for later use cases. Quotes are live and are not kept.
+   *
    * @return this builder, so calls can be chained
    * @throws IllegalArgumentException if the API key environment variable is not set
    */
@@ -202,10 +213,12 @@ public class AppBuilder {
         new AlphaVantageStockDataAccessObject(client, parser);
     final FileStockListingDataAccessObject listingDataAccess =
         new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+    priceHistoryDataAccess = new CachingPriceHistoryDataAccessObject(stockDataAccess);
 
     final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
     final SearchStockInputBoundary interactor =
-        new SearchStockInteractor(listingDataAccess, stockDataAccess, stockDataAccess, presenter);
+        new SearchStockInteractor(
+            listingDataAccess, stockDataAccess, priceHistoryDataAccess, presenter);
     searchStockController = new SearchStockController(interactor);
     return this;
   }

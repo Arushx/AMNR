@@ -69,6 +69,25 @@ class PairAnalysisInteractorTest {
   }
 
   @Test
+  void successCarriesChartSeries() {
+    priceDataAccess.put(history("KO", 10, 11, 10.5, 12));
+    priceDataAccess.put(history("PEP", 20, 21, 22, 24));
+
+    interactor.execute(new PairAnalysisInputData("KO", "PEP"));
+
+    final PairAnalysisOutputData charts = presenter.output;
+    assertEquals(4, charts.getSharedDates().size());
+    assertEquals(LocalDate.of(2026, 11, 1), charts.getSharedDates().get(0));
+    assertEquals(4, charts.getFirstNormalized().size());
+    assertEquals(110.0, charts.getFirstNormalized().get(1), DELTA);
+    assertEquals(120.0, charts.getFirstNormalized().get(3), DELTA);
+    assertEquals(100.0, charts.getSecondNormalized().get(0), DELTA);
+    assertEquals(4, charts.getSpreadScores().size());
+    assertEquals(3, charts.getFirstReturns().size());
+    assertEquals(3, charts.getSecondReturns().size());
+  }
+
+  @Test
   void blankTickerFails() {
     interactor.execute(new PairAnalysisInputData("KO", "  "));
 

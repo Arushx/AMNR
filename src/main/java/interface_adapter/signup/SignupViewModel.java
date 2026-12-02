@@ -7,6 +7,17 @@ public class SignupViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "sign up";
 
+  public static final String TITLE = "Create account";
+  public static final String SUBTITLE = "Pick a username and password to save a watchlist.";
+  public static final String USERNAME_LABEL = "Username";
+  public static final String PASSWORD_LABEL = "Password";
+  public static final String REPEAT_PASSWORD_LABEL = "Repeat password";
+  public static final String SIGNUP_BUTTON_LABEL = "SIGN UP";
+  public static final String TO_LOGIN_PROMPT = "Already have an account?";
+  public static final String TO_LOGIN_BUTTON_LABEL = "BACK TO LOG IN";
+  /** Shown in the error line while there is no error, so the line keeps its height. */
+  public static final String NO_ERROR = " ";
+
   private String username = "";
   private String password = "";
   private String repeatPassword = "";

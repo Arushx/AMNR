@@ -27,12 +27,13 @@
             <artifactId>okhttp</artifactId>
             <version>4.12.0</version>
         </dependency>
-        <!-- Runs the FinBERT sentiment model (ONNX format) on the CPU, for Use Case 5.
-             Used only by data_access.LocalFinbertSentimentClassifier. -->
+        <!-- Runs ONNX models on the CPU: FinBERT sentiment (Use Case 4) and the
+            all-MiniLM-L6-v2 embeddings for semantic search. 1.23.2 is the newest
+            version that still includes Intel Mac (osx-x64) support -->
         <dependency>
             <groupId>com.microsoft.onnxruntime</groupId>
             <artifactId>onnxruntime</artifactId>
-            <version>1.20.0</version>
+            <version>1.23.2</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

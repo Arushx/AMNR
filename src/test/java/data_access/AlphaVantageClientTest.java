@@ -2,7 +2,9 @@ package data_access;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.Quote;
 import org.json.JSONObject;
@@ -31,6 +33,21 @@ class AlphaVantageClientTest {
     JSONObject json = new JSONObject("{\"Error Message\": \"Invalid API call\"}");
 
     assertThrows(AlphaVantageException.class, () -> AlphaVantageClient.checkForApiError(json));
+  }
+
+  @Test
+  void burstLimitReplyIsRetried() {
+    assertTrue(AlphaVantageClient.isBurstLimit(
+        "{\"Information\": \"Please consider spreading out your free API requests more sparingly"
+            + " (1 request per second).\"}"));
+  }
+
+  @Test
+  void otherRepliesAreNotRetried() {
+    assertFalse(AlphaVantageClient.isBurstLimit(
+        "{\"Information\": \"Our standard API rate limit is 25 requests per day.\"}"));
+    assertFalse(AlphaVantageClient.isBurstLimit("{\"Global Quote\": {}}"));
+    assertFalse(AlphaVantageClient.isBurstLimit("symbol,name,exchange"));
   }
 
   @Test

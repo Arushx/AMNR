@@ -25,6 +25,16 @@ public class AlphaVantageClient {
    */
   private static final long MIN_GAP_MILLIS = 1100;
 
+  /**
+   * Alpha Vantage sometimes still rejects a request as "too fast" (its burst limit). Such a
+   * request is sent again after this long, up to {@link #MAX_BURST_RETRIES} times.
+   */
+  private static final long BURST_RETRY_MILLIS = 2000;
+  private static final int MAX_BURST_RETRIES = 2;
+
+  /** Text that only appears in Alpha Vantage's burst-limit message, not its daily-limit one. */
+  private static final String BURST_LIMIT_TEXT = "more sparingly";
+
   private final String apiKey;
   private final OkHttpClient httpClient = new OkHttpClient();
   private long lastRequestMillis;
@@ -95,7 +105,45 @@ public class AlphaVantageClient {
    */
   private JSONObject query(String function, String paramName, String paramValue)
       throws AlphaVantageException {
-    return parseAndCheck(send(buildUrl(function, paramName, paramValue)));
+    final HttpUrl url = buildUrl(function, paramName, paramValue);
+    for (int retry = 0; ; retry++) {
+      final String body = send(url);
+      if (retry < MAX_BURST_RETRIES && isBurstLimit(body)) {
+        pause(BURST_RETRY_MILLIS);
+        continue;
+      }
+      return parseAndCheck(body);
+    }
+  }
+
+  /**
+   * Returns whether a response is Alpha Vantage's "too many requests per second" message, which
+   * is worth retrying (unlike the daily limit, which lasts until tomorrow).
+   *
+   * @param body the response text
+   * @return true if the request should be sent again after a pause
+   */
+  static boolean isBurstLimit(String body) {
+    try {
+      final JSONObject json = new JSONObject(body);
+      for (String key : new String[] {"Information", "Note"}) {
+        if (json.has(key) && json.getString(key).contains(BURST_LIMIT_TEXT)) {
+          return true;
+        }
+      }
+      return false;
+    } catch (JSONException e) {
+      return false;
+    }
+  }
+
+  private static void pause(long millis) throws AlphaVantageException {
+    try {
+      Thread.sleep(millis);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AlphaVantageException("Interrupted while waiting to contact Alpha Vantage", e);
+    }
   }
 
   /** Builds the request URL; {@code paramName} may be null for functions with no parameter. */

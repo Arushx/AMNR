@@ -17,7 +17,9 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -82,6 +84,9 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
   // "unknown symbol" outline is removed.
   private final Border firstFieldBorder = firstField.getBorder();
   private final Border secondFieldBorder = secondField.getBorder();
+
+  /** Lists the stocks to pick from when a field held a name or description, not a symbol. */
+  private final JPopupMenu suggestionsMenu = new JPopupMenu();
 
   /** True while an analysis is running, so a second click or Enter doesn't start another. */
   private boolean running;
@@ -259,7 +264,8 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
 
   /** A bold ticker field with a coloured bar on its left matching that stock's chart colour. */
   private static JTextField tickerField(Color marker) {
-    final JTextField field = Theme.textField(8);
+    final JTextField field = Theme.textField(14);
+    field.setToolTipText(PairAnalysisViewModel.TICKER_TOOLTIP);
     field.setFont(Theme.font(14f, true));
     field.setBorder(
         BorderFactory.createCompoundBorder(
@@ -332,6 +338,35 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     errorLabel.setText(orBlank(viewModel.getError()));
     mark(firstField, firstHint, firstFieldBorder, viewModel.getFirstSymbolError());
     mark(secondField, secondHint, secondFieldBorder, viewModel.getSecondSymbolError());
+    // A field that held a company name or a description gets a list of stocks to pick from.
+    // Only one list shows at a time; after a pick the analysis runs again and shows the other.
+    if (!viewModel.getFirstSuggestionLabels().isEmpty()) {
+      showSuggestions(
+          firstField, viewModel.getFirstSuggestionLabels(), viewModel.getFirstSuggestionSymbols());
+    } else if (!viewModel.getSecondSuggestionLabels().isEmpty()) {
+      showSuggestions(
+          secondField,
+          viewModel.getSecondSuggestionLabels(),
+          viewModel.getSecondSuggestionSymbols());
+    }
+  }
+
+  /** Shows the suggested stocks under a field; picking one fills the field and runs again. */
+  private void showSuggestions(JTextField field, List<String> labels, List<String> symbols) {
+    suggestionsMenu.removeAll();
+    for (int i = 0; i < labels.size(); i++) {
+      final String symbol = symbols.get(i);
+      final JMenuItem item = new JMenuItem(labels.get(i));
+      item.setFont(Theme.font(13f, false));
+      item.addActionListener(event -> {
+        field.setText(symbol);
+        runAnalysis();
+      });
+      suggestionsMenu.add(item);
+    }
+    if (field.isShowing()) {
+      suggestionsMenu.show(field, 0, field.getHeight() + 2);
+    }
   }
 
   /** Copies the chart series from the view model onto the three charts. */

@@ -25,9 +25,9 @@ import use_case.StockListingDataAccessInterface;
  *       the user to pick from. Picking one searches again with its ticker.
  * </ul>
  *
- * <p>When the input data has a range, such as six months, only the prices from that far back
- * before the latest price are returned, with the range's change, high and low. Changing the range
- * runs the use case again with the same ticker.
+ * <p>When the input data has a range, such as one month, only the prices from that far back
+ * before the latest price, plus the close just before them, are returned, with the range's
+ * change, high and low. Changing the range runs the use case again with the same ticker.
  *
  * <p>It only knows the data access interfaces, never where the data comes from.
  */
@@ -119,11 +119,11 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
       return;
     }
 
-    // The range counts back from the latest price, e.g. the last six months of prices.
+    // The range counts back from the latest price, e.g. the last month of prices.
     PriceHistory shown = history;
     if (range != null && !history.isEmpty()) {
       final LocalDate end = history.getLatest().getDate();
-      shown = history.between(end.minus(range), end);
+      shown = history.between(baselineDate(history, end.minus(range)), end);
     }
     final List<LocalDate> dates = new ArrayList<>();
     final List<Double> closes = new ArrayList<>();
@@ -152,6 +152,22 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
             rangeChangePercent,
             rangeHigh,
             rangeLow));
+  }
+
+  /**
+   * Returns the last trading day on or before {@code start}, so the range's change is measured
+   * from the close before it. Without this a one-day range on a Monday would start on Sunday and
+   * hold only Monday's close. Falls back to {@code start} if the history begins after it.
+   */
+  private static LocalDate baselineDate(PriceHistory history, LocalDate start) {
+    LocalDate baseline = start;
+    for (PricePoint point : history.getPoints()) {
+      if (point.getDate().isAfter(start)) {
+        break;
+      }
+      baseline = point.getDate();
+    }
+    return baseline;
   }
 
   private void showMatches(String query, List<StockListing> matches) {

@@ -10,11 +10,16 @@ import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
+import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
@@ -22,6 +27,11 @@ import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
 import view.PairAnalysisView;
+import view.StrategiesView;
+import view.WatchlistView;
+import view.tui.Shortcuts;
+import view.tui.TabBar;
+import view.tui.Theme;
 
 /**
  * Assembles the Clean Architecture engine for each use case and wires it into one window.
@@ -44,6 +54,10 @@ public class AppBuilder {
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
+
+  private final TabBar tabBar = new TabBar(this::showTab);
+  private WatchlistView watchlistView;
+  private PairAnalysisView pairAnalysisView;
 
   /**
    * Builds the Search Stock engine: data access, presenter, interactor and controller.
@@ -99,24 +113,51 @@ public class AppBuilder {
   }
 
   /**
-   * Adds the Pair Analysis view to the window. Call {@link #addPairAnalysisUseCase()} first, since
-   * the view needs its controller.
+   * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()} first, since
+   * the tab needs its controller.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalStateException if the use case has not been added yet
    */
-  public AppBuilder addPairAnalysisView() {
-    if (pairAnalysisController == null) {
-      throw new IllegalStateException("call addPairAnalysisUseCase() before addPairAnalysisView()");
+  public AppBuilder addWatchlistTab() {
+    if (searchStockController == null) {
+      throw new IllegalStateException("call addSearchStockUseCase() before addWatchlistTab()");
     }
-    final PairAnalysisView view =
-        new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
-    cardPanel.add(view, view.getViewName());
+    watchlistView =
+        new WatchlistView(searchStockController, searchStockViewModel, this::openInResearch);
+    addTab(WatchlistView.VIEW_NAME, "Watchlist", watchlistView);
     return this;
   }
 
   /**
-   * Creates the application window containing every view added so far.
+   * Adds tab 2, Research (pair analysis). Call {@link #addPairAnalysisUseCase()} first, since
+   * the tab needs its controller.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalStateException if the use case has not been added yet
+   */
+  public AppBuilder addResearchTab() {
+    if (pairAnalysisController == null) {
+      throw new IllegalStateException("call addPairAnalysisUseCase() before addResearchTab()");
+    }
+    pairAnalysisView = new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
+    addTab(pairAnalysisView.getViewName(), "Research", pairAnalysisView);
+    return this;
+  }
+
+  /**
+   * Adds tab 3, Strategies and backtesting.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addStrategiesTab() {
+    final StrategiesView strategiesView = new StrategiesView();
+    addTab(StrategiesView.VIEW_NAME, "Strategies", strategiesView);
+    return this;
+  }
+
+  /**
+   * Creates the application window: the tab bar above the open tab.
    *
    * @return the configured, not yet visible, main window
    */
@@ -127,7 +168,53 @@ public class AppBuilder {
     }
     final JFrame application = new JFrame(TITLE);
     application.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-    application.add(cardPanel);
+    final JPanel root = new JPanel(new BorderLayout());
+    root.setBackground(Theme.BG);
+    root.add(tabBar, BorderLayout.NORTH);
+    root.add(cardPanel, BorderLayout.CENTER);
+    bindTabKeys(root);
+    application.setContentPane(root);
+    application.setMinimumSize(new Dimension(1100, 720));
+    application.setPreferredSize(new Dimension(1440, 900));
+    final String firstTab = tabBar.keyAt(1);
+    if (firstTab != null) {
+      showTab(firstTab);
+    }
     return application;
+  }
+
+  private void addTab(String key, String title, JComponent view) {
+    cardPanel.add(view, key);
+    tabBar.addTab(key, title);
+  }
+
+  private void showTab(String key) {
+    if (!tabBar.isTabEnabled(key)) {
+      return;
+    }
+    cardLayout.show(cardPanel, key);
+    tabBar.setActive(key);
+  }
+
+  /** Switches to Research with the ticker in Stock A; used by Watchlist's "Compare" button. */
+  private void openInResearch(String ticker) {
+    if (pairAnalysisView != null) {
+      pairAnalysisView.setFirstTicker(ticker);
+      showTab(pairAnalysisView.getViewName());
+    }
+  }
+
+  /** The number keys open the tab with that number, except while the user is typing. */
+  private void bindTabKeys(JComponent root) {
+    for (int number = 1; number <= 9; number++) {
+      final int tab = number;
+      Shortcuts.bindOutsideText(
+          root, KeyStroke.getKeyStroke(KeyEvent.VK_0 + tab, 0), "openTab" + tab, () -> {
+            final String key = tabBar.keyAt(tab);
+            if (key != null) {
+              showTab(key);
+            }
+          });
+    }
   }
 }

@@ -1,6 +1,5 @@
 package interface_adapter.search_stock;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,8 +21,12 @@ public class SearchStockState {
   private String changeText = "";
   private String asOfText = "";
   private boolean up = true;
-  private List<LocalDate> chartDates = new ArrayList<>();
+  private List<String> chartDateLabels = new ArrayList<>();
   private List<Double> chartCloses = new ArrayList<>();
+  private String rangeChangeText = "";
+  private String highText = "";
+  private String lowText = "";
+  private boolean rangeUp = true;
   private List<String> matchLabels = new ArrayList<>();
   private List<String> matchSymbols = new ArrayList<>();
   private String error;
@@ -74,12 +77,17 @@ public class SearchStockState {
     this.up = up;
   }
 
-  public List<LocalDate> getChartDates() {
-    return chartDates;
+  /**
+   * Returns the date under each chart close, already formatted, e.g. "20 NOV 2026".
+   *
+   * @return the labels, oldest first
+   */
+  public List<String> getChartDateLabels() {
+    return chartDateLabels;
   }
 
-  public void setChartDates(List<LocalDate> chartDates) {
-    this.chartDates = chartDates;
+  public void setChartDateLabels(List<String> chartDateLabels) {
+    this.chartDateLabels = chartDateLabels;
   }
 
   public List<Double> getChartCloses() {
@@ -88,6 +96,59 @@ public class SearchStockState {
 
   public void setChartCloses(List<Double> chartCloses) {
     this.chartCloses = chartCloses;
+  }
+
+  /**
+   * Returns the change across the charted range, e.g. "+12.34%".
+   *
+   * @return the text, or "—" when the range has fewer than two days
+   */
+  public String getRangeChangeText() {
+    return rangeChangeText;
+  }
+
+  public void setRangeChangeText(String rangeChangeText) {
+    this.rangeChangeText = rangeChangeText;
+  }
+
+  /**
+   * Returns the highest close in the charted range, e.g. "$231.42".
+   *
+   * @return the text, or "—" when the range has fewer than two days
+   */
+  public String getHighText() {
+    return highText;
+  }
+
+  public void setHighText(String highText) {
+    this.highText = highText;
+  }
+
+  /**
+   * Returns the lowest close in the charted range, e.g. "$198.10".
+   *
+   * @return the text, or "—" when the range has fewer than two days
+   */
+  public String getLowText() {
+    return lowText;
+  }
+
+  public void setLowText(String lowText) {
+    this.lowText = lowText;
+  }
+
+  /**
+   * Returns whether the price rose (or stayed the same) across the charted range, so the view can
+   * pick the chart's colour.
+   *
+   * @return true if the range's change is zero or positive
+   */
+  public boolean isRangeUp() {
+    return rangeUp;
+  }
+
+  public void setRangeUp(boolean rangeUp) {
+    this.rangeUp = rangeUp;
   }
 
   /**

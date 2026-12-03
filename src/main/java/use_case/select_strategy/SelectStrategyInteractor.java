@@ -1,6 +1,6 @@
 package use_case.select_strategy;
 
-import use_case.strategy.StrategyCatalog;
+import java.util.Map;
 import use_case.strategy.StrategyFactory;
 
 /**
@@ -9,24 +9,25 @@ import use_case.strategy.StrategyFactory;
  */
 public class SelectStrategyInteractor implements SelectStrategyInputBoundary {
 
-  private final StrategyCatalog catalog;
+  private final Map<String, StrategyFactory> strategies;
   private final SelectStrategyOutputBoundary presenter;
 
   /**
    * Creates the interactor.
    *
-   * @param catalog the strategies the user can choose from
+   * @param strategies the strategies the user can choose from, keyed by their ids
    * @param presenter receives the result
    */
   public SelectStrategyInteractor(
-      StrategyCatalog catalog, SelectStrategyOutputBoundary presenter) {
-    this.catalog = catalog;
+      Map<String, StrategyFactory> strategies, SelectStrategyOutputBoundary presenter) {
+    this.strategies = Map.copyOf(strategies);
     this.presenter = presenter;
   }
 
   @Override
   public void execute(SelectStrategyInputData inputData) {
-    final StrategyFactory factory = catalog.find(inputData.getStrategyId());
+    final String strategyId = inputData.getStrategyId();
+    final StrategyFactory factory = strategyId == null ? null : strategies.get(strategyId);
     if (factory == null) {
       presenter.prepareFailView("Choose a strategy to backtest.");
       return;

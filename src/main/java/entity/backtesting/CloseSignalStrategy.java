@@ -1,5 +1,7 @@
 package entity.backtesting;
 
+import entity.PriceHistory;
+import entity.PricePoint;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +39,38 @@ public abstract class CloseSignalStrategy implements TradingStrategy {
     }
     this.dates = List.copyOf(dates);
     this.closes = List.copyOf(closes);
+  }
+
+  /**
+   * Returns the dates of a price history, for subclasses that trade a single stock.
+   *
+   * @param history the traded stock's daily prices
+   * @return the trading days, oldest first
+   * @throws IllegalArgumentException if the history is null
+   */
+  protected static List<LocalDate> datesOf(PriceHistory history) {
+    requireHistory(history);
+    final List<LocalDate> result = new ArrayList<>();
+    for (PricePoint point : history.getPoints()) {
+      result.add(point.getDate());
+    }
+    return List.copyOf(result);
+  }
+
+  /**
+   * Returns the closes of a price history, for subclasses that trade a single stock.
+   *
+   * @param history the traded stock's daily prices
+   * @return the close on each trading day, oldest first
+   * @throws IllegalArgumentException if the history is null
+   */
+  protected static List<Double> closesOf(PriceHistory history) {
+    requireHistory(history);
+    final List<Double> result = new ArrayList<>();
+    for (PricePoint point : history.getPoints()) {
+      result.add(point.getClose());
+    }
+    return List.copyOf(result);
   }
 
   /**
@@ -85,6 +119,12 @@ public abstract class CloseSignalStrategy implements TradingStrategy {
       result.add(trade(entryDay, lastDay));
     }
     return result;
+  }
+
+  private static void requireHistory(PriceHistory history) {
+    if (history == null) {
+      throw new IllegalArgumentException("history must not be null");
+    }
   }
 
   private Trade trade(int entryDay, int exitDay) {

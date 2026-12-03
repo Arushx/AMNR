@@ -20,7 +20,7 @@ public class SearchStockViewModel {
 
   // Search
   public static final String SEARCH_TOOLTIP =
-      "Search by ticker or company name, e.g. AAPL or Coca-Cola";
+      "Search by ticker, company name or description, e.g. AAPL, Coca-Cola or oil stocks";
   public static final String SEARCH_KEY_HINT = " ENTER ";
   public static final String SEARCHING_TEXT = "Searching…";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";
@@ -29,7 +29,7 @@ public class SearchStockViewModel {
 
   // Stock detail
   public static final String DETAIL_EMPTY_TEXT =
-      "Search for a stock by ticker or company name.\n"
+      "Search for a stock by ticker or company name, or describe one, like \"biggest banks\".\n"
           + "Its latest quote and price history appear here.";
   public static final String ADD_TO_WATCHLIST_LABEL = "★ ADD TO WATCHLIST";
   public static final String ADD_TO_WATCHLIST_TOOLTIP = "Arrives with the Watchlist use case";

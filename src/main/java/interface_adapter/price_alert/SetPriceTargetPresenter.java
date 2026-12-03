@@ -26,6 +26,7 @@ public class SetPriceTargetPresenter implements SetPriceTargetOutputBoundary {
         targetText(outputData.getSymbol(), outputData.getCondition(), outputData.getTargetPrice()));
     state.setDayText(PriceAlertFormat.dayText(1, outputData.getTotalDays()));
     state.setDateText(PriceAlertFormat.date(outputData.getStartDate()));
+    state.setChartDateText(PriceAlertFormat.chartDate(outputData.getStartDate()));
     state.setCloseText(PriceAlertFormat.money(outputData.getStartClose()));
     state.setStatusText(PriceAlertFormat.RUNNING);
     state.setHitCountText(PriceAlertFormat.hitCountText(0));

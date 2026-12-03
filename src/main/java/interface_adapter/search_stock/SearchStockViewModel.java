@@ -50,13 +50,6 @@ public class SearchStockViewModel {
   public static final String EXPLAIN_EMPTY_TEXT =
       "News explanations for peaks and dips arrive\nwith the Explain Movement use case.";
 
-  // Price alert panel, not built yet
-  public static final String ALERT_TITLE = "Price alert";
-  public static final String ALERT_ABOVE_CAPTION = "Rises above";
-  public static final String ALERT_BELOW_CAPTION = "Falls below";
-  public static final String ALERT_BUTTON_LABEL = "SET ALERT";
-  public static final String ALERT_TOOLTIP = "Price alerts are coming soon";
-
   private final List<SearchStockViewModelListener> listeners = new ArrayList<>();
   private SearchStockState state = new SearchStockState();
 

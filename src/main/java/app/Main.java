@@ -20,6 +20,7 @@ public class Main {
           final JFrame application =
               new AppBuilder()
                   .addSearchStockUseCase()
+                  .addPriceAlertUseCases()
                   .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()

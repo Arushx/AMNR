@@ -6,12 +6,18 @@ import data_access.AlphaVantageStockDataAccessObject;
 import data_access.CachingPriceHistoryDataAccessObject;
 import data_access.FileProfileVectorDataAccessObject;
 import data_access.FileStockListingDataAccessObject;
+import data_access.InMemoryPriceSimulationDataAccessObject;
 import data_access.MiniLmModelFiles;
 import data_access.OnnxTextEmbedder;
 import data_access.ResourceStockProfileDataAccessObject;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
+import interface_adapter.price_alert.PriceAlertViewModel;
+import interface_adapter.price_alert.SetPriceTargetController;
+import interface_adapter.price_alert.SetPriceTargetPresenter;
+import interface_adapter.price_alert.SimulatePriceController;
+import interface_adapter.price_alert.SimulatePricePresenter;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
@@ -52,6 +58,8 @@ import use_case.semantic_search.SemanticProfileMatcher;
 import use_case.semantic_search.SemanticSearchInputBoundary;
 import use_case.semantic_search.SemanticSearchInteractor;
 import use_case.semantic_search.StockRanker;
+import use_case.set_price_target.SetPriceTargetInteractor;
+import use_case.simulate_price.SimulatePriceInteractor;
 import use_case.strategy.AfterHoursStrategyFactory;
 import use_case.strategy.MomentumStrategyFactory;
 import use_case.strategy.PairTradingStrategyFactory;
@@ -91,6 +99,10 @@ public class AppBuilder {
    * #addSearchStockUseCase()}.
    */
   private CachingPriceHistoryDataAccessObject priceHistoryDataAccess;
+
+  private final PriceAlertViewModel priceAlertViewModel = new PriceAlertViewModel();
+  private SetPriceTargetController setPriceTargetController;
+  private SimulatePriceController simulatePriceController;
 
   private final SemanticSearchViewModel semanticSearchViewModel = new SemanticSearchViewModel();
   private SemanticSearchController semanticSearchController;
@@ -174,6 +186,35 @@ public class AppBuilder {
   }
 
   /**
+   * Builds the Set Price Target and Simulate Price engines, which share one replay.
+   *
+   * <p>The replay reads prices through Search Stock's cache, so a stock that was just searched
+   * needs no second API call. Call {@link #addSearchStockUseCase()} first.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalStateException if Search Stock has not been added yet
+   */
+  public AppBuilder addPriceAlertUseCases() {
+    if (priceHistoryDataAccess == null) {
+      throw new IllegalStateException(
+          "call addSearchStockUseCase() before addPriceAlertUseCases()");
+    }
+    final InMemoryPriceSimulationDataAccessObject simulationDataAccess =
+        new InMemoryPriceSimulationDataAccessObject();
+    setPriceTargetController =
+        new SetPriceTargetController(
+            new SetPriceTargetInteractor(
+                priceHistoryDataAccess,
+                simulationDataAccess,
+                new SetPriceTargetPresenter(priceAlertViewModel)));
+    simulatePriceController =
+        new SimulatePriceController(
+            new SimulatePriceInteractor(
+                simulationDataAccess, new SimulatePricePresenter(priceAlertViewModel)));
+    return this;
+  }
+
+  /**
    * Builds the Pair Analysis engine: data access, presenter, interactor and controller.
    *
    * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
@@ -239,18 +280,27 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()} first, since
-   * the tab needs its controller.
+   * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()} and
+   * {@link #addPriceAlertUseCases()} first, since the tab needs their controllers.
    *
    * @return this builder, so calls can be chained
-   * @throws IllegalStateException if the use case has not been added yet
+   * @throws IllegalStateException if the use cases have not been added yet
    */
   public AppBuilder addWatchlistTab() {
     if (searchStockController == null) {
       throw new IllegalStateException("call addSearchStockUseCase() before addWatchlistTab()");
     }
+    if (setPriceTargetController == null) {
+      throw new IllegalStateException("call addPriceAlertUseCases() before addWatchlistTab()");
+    }
     watchlistView =
-        new WatchlistView(searchStockController, searchStockViewModel, this::openInResearch);
+        new WatchlistView(
+            searchStockController,
+            searchStockViewModel,
+            this::openInResearch,
+            setPriceTargetController,
+            simulatePriceController,
+            priceAlertViewModel);
     addTab(WatchlistView.VIEW_NAME, "Watchlist", watchlistView);
     return this;
   }

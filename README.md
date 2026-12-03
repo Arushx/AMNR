@@ -98,10 +98,13 @@ The latest price of a stock and how much it moved since the previous close.
 Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
 
 ### UML Class Diagram
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_class_diagram.puml`](plantuml/use_case_7_class_diagram.puml)
 - Use Case 1 (Search Stock): [`plantuml/use_case_1_class_diagram.puml`](plantuml/use_case_1_class_diagram.puml)
 
 ### Sequence Diagrams
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_sequence_diagram.puml`](plantuml/use_case_7_sequence_diagram.puml)
 - Use Case 1 (Search Stock): [`plantuml/use_case_1_sequence_diagram.puml`](plantuml/use_case_1_sequence_diagram.puml)
+
 ---
 ## How to Run
 Requires JDK 11+ and Maven.

@@ -2,6 +2,7 @@ package app;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import view.tui.Theme;
 
 /** Entry point for JoomBerg. Builds the application and shows the main window. */
 public class Main {
@@ -15,7 +16,14 @@ public class Main {
   public static void main(String[] args) {
     SwingUtilities.invokeLater(
         () -> {
-          final JFrame application = new AppBuilder().build();
+          Theme.install();
+          final JFrame application =
+              new AppBuilder()
+                  .addSearchStockUseCase()
+                  .addWatchlistTab()
+                  .addPairAnalysisUseCase()
+                  .addResearchTab()
+                  .build();
           application.pack();
           application.setLocationRelativeTo(null);
           application.setVisible(true);

@@ -1,6 +1,7 @@
 package entity.backtesting.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -180,5 +181,98 @@ class PairTest {
     assertEquals(-0.1, pair.getFirstReturns().get(1), DELTA);
     assertEquals(-0.1, pair.getSecondReturns().get(0), DELTA);
     assertEquals(0.1, pair.getSecondReturns().get(1), DELTA);
+  }
+
+  @Test
+  void closesAreTheRawPricesOnSharedDates() {
+    // B is missing Nov 3, so A's Nov 3 close is skipped.
+    final PriceHistory first = history("A", 10, 11, 50, 12);
+    final PriceHistory second =
+        new PriceHistory("B", List.of(day(1, 20), day(2, 22), day(4, 24)));
+    final Pair pair = new Pair(first, second);
+
+    assertEquals(List.of(10.0, 11.0, 12.0), pair.getFirstCloses());
+    assertEquals(List.of(20.0, 22.0, 24.0), pair.getSecondCloses());
+  }
+
+  @Test
+  void rollingScoresWithLookbackTwoFollowTheSpreadsDirection() {
+    // B is flat, so the spread is log(A / 10): 0, 0, log 2, log 2, 0.
+    // A two-date window scores +1 if the spread rose, -1 if it fell, and 0 if unchanged.
+    final Pair pair =
+        new Pair(history("A", 10, 10, 20, 20, 10), history("B", 10, 10, 10, 10, 10));
+
+    final List<Double> scores = pair.getRollingSpreadScores(2);
+
+    assertEquals(5, scores.size());
+    assertTrue(Double.isNaN(scores.get(0)));
+    assertEquals(0.0, scores.get(1), DELTA);
+    assertEquals(1.0, scores.get(2), DELTA);
+    assertEquals(0.0, scores.get(3), DELTA);
+    assertEquals(-1.0, scores.get(4), DELTA);
+  }
+
+  @Test
+  void rollingScoreUsesOnlyItsWindow() {
+    // Spread: 0, 0, log 2. The window [0, 0, L] has mean L/3 and deviation L * sqrt(2) / 3,
+    // so the last score is sqrt(2). The first two dates lack a full window.
+    final Pair pair = new Pair(history("A", 10, 10, 20), history("B", 10, 10, 10));
+
+    final List<Double> scores = pair.getRollingSpreadScores(3);
+
+    assertTrue(Double.isNaN(scores.get(0)));
+    assertTrue(Double.isNaN(scores.get(1)));
+    assertEquals(Math.sqrt(2), scores.get(2), DELTA);
+  }
+
+  @Test
+  void rollingScoresDoNotLookAhead() {
+    final Pair calm = new Pair(history("A", 10, 11, 12, 11, 10), history("B", 10, 10, 10, 10, 10));
+    final Pair jump = new Pair(history("A", 10, 11, 12, 11, 90), history("B", 10, 10, 10, 10, 10));
+
+    final List<Double> calmScores = calm.getRollingSpreadScores(3);
+    final List<Double> jumpScores = jump.getRollingSpreadScores(3);
+
+    // Only the last date's score may change when only the last price changes.
+    for (int i = 2; i < 4; i++) {
+      assertEquals(calmScores.get(i), jumpScores.get(i), DELTA);
+    }
+    assertFalse(Math.abs(calmScores.get(4) - jumpScores.get(4)) < DELTA);
+  }
+
+  @Test
+  void rollingScoresAreZeroForAConstantSpread() {
+    final Pair pair = new Pair(history("A", 10, 11, 12), history("B", 20, 22, 24));
+
+    final List<Double> scores = pair.getRollingSpreadScores(2);
+
+    assertEquals(0.0, scores.get(1), DELTA);
+    assertEquals(0.0, scores.get(2), DELTA);
+  }
+
+  @Test
+  void rollingScoresAreAllNanWhenLookbackExceedsTheData() {
+    final Pair pair = new Pair(history("A", 10, 11, 12), history("B", 20, 21, 22));
+
+    final List<Double> scores = pair.getRollingSpreadScores(5);
+
+    assertEquals(3, scores.size());
+    for (double score : scores) {
+      assertTrue(Double.isNaN(score));
+    }
+  }
+
+  @Test
+  void rollingScoresAreEmptyWhenNoDatesAreShared() {
+    final Pair pair = new Pair(history("A", 10, 11), new PriceHistory("B", List.of()));
+
+    assertTrue(pair.getRollingSpreadScores(2).isEmpty());
+  }
+
+  @Test
+  void rollingLookbackBelowTwoIsRejected() {
+    final Pair pair = new Pair(history("A", 10, 11, 12), history("B", 20, 21, 22));
+
+    assertThrows(IllegalArgumentException.class, () -> pair.getRollingSpreadScores(1));
   }
 }

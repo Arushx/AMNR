@@ -181,6 +181,52 @@ class PairAnalysisInteractorTest {
   }
 
   /** In-memory stand-in for the stock list file. */
+  @Test
+  void companyNameSuggestsNameMatches() {
+    interactor.execute(new PairAnalysisInputData("coca", "PEP"));
+
+    assertTrue(presenter.unknown.isFirstUnknown());
+    assertEquals(List.of("KO"), presenter.unknown.getFirstSuggestedSymbols());
+    assertEquals(List.of("Coca-Cola Co"), presenter.unknown.getFirstSuggestedNames());
+    assertTrue(presenter.unknown.getSecondSuggestedSymbols().isEmpty());
+  }
+
+  @Test
+  void descriptionSuggestsSemanticMatches() {
+    final List<String> asked = new ArrayList<>();
+    interactor =
+        new PairAnalysisInteractor(
+            listingDataAccess,
+            priceDataAccess,
+            presenter,
+            (query, limit) -> {
+              asked.add(query);
+              return List.of(new StockListing("PEP", "PepsiCo Inc", ""));
+            });
+
+    interactor.execute(new PairAnalysisInputData("KO", "soft drink makers"));
+
+    assertEquals(List.of("soft drink makers"), asked);
+    assertEquals(List.of("PEP"), presenter.unknown.getSecondSuggestedSymbols());
+  }
+
+  @Test
+  void failedSemanticSearchMeansNoSuggestions() {
+    interactor =
+        new PairAnalysisInteractor(
+            listingDataAccess,
+            priceDataAccess,
+            presenter,
+            (query, limit) -> {
+              throw new StockDataUnavailableException("model missing");
+            });
+
+    interactor.execute(new PairAnalysisInputData("KO", "soft drink makers"));
+
+    assertTrue(presenter.unknown.isSecondUnknown());
+    assertTrue(presenter.unknown.getSecondSuggestedSymbols().isEmpty());
+  }
+
   private static class FakeListingDataAccess implements StockListingDataAccessInterface {
     private final List<StockListing> listings;
     private String failWith;

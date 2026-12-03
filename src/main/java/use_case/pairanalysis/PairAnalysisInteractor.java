@@ -4,7 +4,10 @@ import entity.PriceHistory;
 import entity.StockDirectory;
 import entity.StockListing;
 import entity.backtesting.analysis.Pair;
+import java.util.ArrayList;
+import java.util.List;
 import use_case.PriceHistoryDataAccessInterface;
+import use_case.RelatedStockFinder;
 import use_case.StockDataUnavailableException;
 import use_case.StockListingDataAccessInterface;
 
@@ -12,7 +15,9 @@ import use_case.StockListingDataAccessInterface;
  * Computes the correlation of daily returns for two stocks over their fetched price histories.
  *
  * <p>Before fetching any prices it checks both symbols against the list of known stocks, so a typo
- * costs no API request and the user is told exactly which symbol is wrong.
+ * costs no API request and the user is told exactly which symbol is wrong. For a field that isn't
+ * a symbol it suggests stocks to pick instead: company-name matches ("coca cola"), or, when no
+ * name matches, semantic-search matches from a {@link RelatedStockFinder} ("big oil companies").
  *
  * <p>Depends only on abstractions: it gets data through {@link StockListingDataAccessInterface}
  * and {@link PriceHistoryDataAccessInterface} and reports through {@link
@@ -21,9 +26,13 @@ import use_case.StockListingDataAccessInterface;
  */
 public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
 
+  /** How many stocks to suggest for a field that isn't a symbol. */
+  static final int MAX_SUGGESTIONS = 5;
+
   private final StockListingDataAccessInterface listingDataAccess;
   private final PriceHistoryDataAccessInterface priceHistoryDataAccess;
   private final PairAnalysisOutputBoundary presenter;
+  private final RelatedStockFinder relatedStockFinder;
   private StockDirectory directory;
 
   /**
@@ -37,9 +46,26 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
       StockListingDataAccessInterface listingDataAccess,
       PriceHistoryDataAccessInterface priceHistoryDataAccess,
       PairAnalysisOutputBoundary presenter) {
+    this(listingDataAccess, priceHistoryDataAccess, presenter, null);
+  }
+
+  /**
+   * Creates the interactor with semantic-search suggestions for fields that aren't symbols.
+   *
+   * @param listingDataAccess provides every known stock, used to check the symbols exist
+   * @param priceHistoryDataAccess provides each stock's daily price history
+   * @param presenter receives the result
+   * @param relatedStockFinder suggests stocks for text that matches no company name; may be null
+   */
+  public PairAnalysisInteractor(
+      StockListingDataAccessInterface listingDataAccess,
+      PriceHistoryDataAccessInterface priceHistoryDataAccess,
+      PairAnalysisOutputBoundary presenter,
+      RelatedStockFinder relatedStockFinder) {
     this.listingDataAccess = listingDataAccess;
     this.priceHistoryDataAccess = priceHistoryDataAccess;
     this.presenter = presenter;
+    this.relatedStockFinder = relatedStockFinder;
   }
 
   @Override
@@ -61,9 +87,20 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
       final StockListing firstListing = stocks.findBySymbol(firstTicker);
       final StockListing secondListing = stocks.findBySymbol(secondTicker);
       if (firstListing == null || secondListing == null) {
+        final List<StockListing> firstSuggestions =
+            firstListing == null ? suggest(stocks, inputData.getFirstTicker()) : List.of();
+        final List<StockListing> secondSuggestions =
+            secondListing == null ? suggest(stocks, inputData.getSecondTicker()) : List.of();
         presenter.prepareUnknownSymbolView(
             new PairAnalysisUnknownSymbolOutputData(
-                firstTicker, secondTicker, firstListing == null, secondListing == null));
+                firstTicker,
+                secondTicker,
+                firstListing == null,
+                secondListing == null,
+                symbols(firstSuggestions),
+                names(firstSuggestions),
+                symbols(secondSuggestions),
+                names(secondSuggestions)));
         return;
       }
 
@@ -92,6 +129,40 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
       presenter.prepareFailView(
           "Cannot compare " + firstTicker + " and " + secondTicker + ": " + e.getMessage());
     }
+  }
+
+  /**
+   * Finds stocks the user may have meant by text that isn't a symbol: company-name matches, or
+   * semantic-search matches if no name matches. Suggestions are optional, so a failed semantic
+   * search just means none.
+   */
+  private List<StockListing> suggest(StockDirectory stocks, String text) {
+    final String query = text.trim();
+    final List<StockListing> matches = stocks.searchByName(query, MAX_SUGGESTIONS);
+    if (!matches.isEmpty() || relatedStockFinder == null) {
+      return matches;
+    }
+    try {
+      return relatedStockFinder.findRelated(query, MAX_SUGGESTIONS);
+    } catch (StockDataUnavailableException e) {
+      return List.of();
+    }
+  }
+
+  private static List<String> symbols(List<StockListing> listings) {
+    final List<String> symbols = new ArrayList<>();
+    for (StockListing listing : listings) {
+      symbols.add(listing.getSymbol());
+    }
+    return symbols;
+  }
+
+  private static List<String> names(List<StockListing> listings) {
+    final List<String> names = new ArrayList<>();
+    for (StockListing listing : listings) {
+      names.add(listing.getName());
+    }
+    return names;
   }
 
   /** Loads the list of known stocks on first use and keeps it for later requests. */

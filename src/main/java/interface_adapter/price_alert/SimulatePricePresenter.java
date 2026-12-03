@@ -26,6 +26,7 @@ public class SimulatePricePresenter implements SimulatePriceOutputBoundary {
     state.setDayText(
         PriceAlertFormat.dayText(outputData.getDayNumber(), outputData.getTotalDays()));
     state.setDateText(PriceAlertFormat.date(outputData.getDate()));
+    state.setChartDateText(PriceAlertFormat.chartDate(outputData.getDate()));
     state.setCloseText(PriceAlertFormat.money(outputData.getClose()));
     state.setRangeText(
         "Open "

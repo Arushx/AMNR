@@ -5,6 +5,7 @@ import data_access.AlphaVantageParser;
 import data_access.AlphaVantageStockDataAccessObject;
 import data_access.CachingPriceHistoryDataAccessObject;
 import data_access.FileStockListingDataAccessObject;
+import data_access.InMemoryPriceSimulationDataAccessObject;
 import data_access.SqliteUserDataAccessObject;
 import data_access.SqliteWatchlistDataAccessObject;
 import interface_adapter.ViewManagerModel;
@@ -15,6 +16,11 @@ import interface_adapter.login.LoginViewModel;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
+import interface_adapter.price_alert.PriceAlertViewModel;
+import interface_adapter.price_alert.SetPriceTargetController;
+import interface_adapter.price_alert.SetPriceTargetPresenter;
+import interface_adapter.price_alert.SimulatePriceController;
+import interface_adapter.price_alert.SimulatePricePresenter;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
@@ -46,7 +52,9 @@ import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
+import use_case.set_price_target.SetPriceTargetInteractor;
 import use_case.signup.SignupInteractor;
+import use_case.simulate_price.SimulatePriceInteractor;
 import use_case.watchlist.WatchlistInteractor;
 import view.LoginView;
 import view.PairAnalysisView;
@@ -108,6 +116,10 @@ public class AppBuilder {
    * #addSearchStockUseCase()}.
    */
   private CachingPriceHistoryDataAccessObject priceHistoryDataAccess;
+
+  private final PriceAlertViewModel priceAlertViewModel = new PriceAlertViewModel();
+  private SetPriceTargetController setPriceTargetController;
+  private SimulatePriceController simulatePriceController;
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
@@ -224,6 +236,35 @@ public class AppBuilder {
   }
 
   /**
+   * Builds the Set Price Target and Simulate Price engines, which share one replay.
+   *
+   * <p>The replay reads prices through Search Stock's cache, so a stock that was just searched
+   * needs no second API call. Call {@link #addSearchStockUseCase()} first.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalStateException if Search Stock has not been added yet
+   */
+  public AppBuilder addPriceAlertUseCases() {
+    if (priceHistoryDataAccess == null) {
+      throw new IllegalStateException(
+          "call addSearchStockUseCase() before addPriceAlertUseCases()");
+    }
+    final InMemoryPriceSimulationDataAccessObject simulationDataAccess =
+        new InMemoryPriceSimulationDataAccessObject();
+    setPriceTargetController =
+        new SetPriceTargetController(
+            new SetPriceTargetInteractor(
+                priceHistoryDataAccess,
+                simulationDataAccess,
+                new SetPriceTargetPresenter(priceAlertViewModel)));
+    simulatePriceController =
+        new SimulatePriceController(
+            new SimulatePriceInteractor(
+                simulationDataAccess, new SimulatePricePresenter(priceAlertViewModel)));
+    return this;
+  }
+
+  /**
    * Builds the Pair Analysis engine: data access, presenter, interactor and controller.
    *
    * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
@@ -250,8 +291,9 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()} and
-   * {@link #addWatchlistUseCase()} first, since the tab needs their controllers.
+   * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()},
+   * {@link #addWatchlistUseCase()} and {@link #addPriceAlertUseCases()} first, since the tab needs
+   * their controllers.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalStateException if the use cases have not been added yet
@@ -263,6 +305,9 @@ public class AppBuilder {
     if (watchlistController == null) {
       throw new IllegalStateException("call addWatchlistUseCase() before addWatchlistTab()");
     }
+    if (setPriceTargetController == null) {
+      throw new IllegalStateException("call addPriceAlertUseCases() before addWatchlistTab()");
+    }
     watchlistView =
         new WatchlistView(
             searchStockController,
@@ -271,7 +316,10 @@ public class AppBuilder {
             watchlistController,
             watchlistViewModel,
             loggedInViewModel,
-            this::logout);
+            this::logout,
+            setPriceTargetController,
+            simulatePriceController,
+            priceAlertViewModel);
     addTab(WatchlistView.VIEW_NAME, "Watchlist", watchlistView);
     return this;
   }

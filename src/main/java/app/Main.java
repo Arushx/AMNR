@@ -23,6 +23,7 @@ public class Main {
                   .addAuthViews()
                   .addSearchStockUseCase()
                   .addWatchlistUseCase()
+                  .addPriceAlertUseCases()
                   .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()

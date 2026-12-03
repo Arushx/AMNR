@@ -48,6 +48,7 @@ class PriceAlertPresenterTest {
     assertEquals("Alert when AAPL rises to $110.00", state.getTargetText());
     assertEquals("Day 1 of 100", state.getDayText());
     assertEquals("Aug 3, 2026", state.getDateText());
+    assertEquals("03 AUG 2026", state.getChartDateText());
     assertEquals("$1,234.50", state.getCloseText());
     assertEquals("", state.getRangeText());
     assertEquals("Running", state.getStatusText());
@@ -88,6 +89,7 @@ class PriceAlertPresenterTest {
     PriceAlertState state = viewModel.getState();
     assertEquals("Day 3 of 100", state.getDayText());
     assertEquals("Aug 5, 2026", state.getDateText());
+    assertEquals("05 AUG 2026", state.getChartDateText());
     assertEquals("$113.00", state.getCloseText());
     assertEquals("Open $112.00  High $115.00  Low $104.00", state.getRangeText());
     assertEquals("Running", state.getStatusText());

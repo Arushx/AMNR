@@ -207,7 +207,7 @@ public class PriceAlertConsoleDemo {
     }
     System.out.println("  " + state.getSymbol() + "  " + state.getPriceText()
         + "  (" + state.getAsOfText() + ")");
-    printRange(state.getChartDates(), state.getChartCloses());
+    printRange(state.getChartDateLabels(), state.getChartCloses());
   }
 
   private static void printMadeUp(PriceHistoryDataAccessInterface history, String symbol) {
@@ -226,7 +226,7 @@ public class PriceAlertConsoleDemo {
     }
   }
 
-  private static void printRange(List<LocalDate> dates, List<Double> closes) {
+  private static void printRange(List<?> dates, List<Double> closes) {
     final int n = closes.size();
     System.out.printf(
         Locale.US,

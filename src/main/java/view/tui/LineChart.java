@@ -16,7 +16,7 @@ import javax.swing.JPanel;
 /**
  * A price chart in the terminal style: dotted gridlines, a line with a faint fill under it, a
  * price axis on the right, dates underneath, and optional peak and dip markers, a dashed second
- * series and dashed reference lines.
+ * series, dashed reference lines and a labelled target line.
  *
  * <p>It only draws the numbers it is given; it does no calculation beyond scaling them to fit.
  */
@@ -32,6 +32,11 @@ public class LineChart extends JPanel {
   private Color lineColor = Theme.ACCENT;
   private Color secondColor = Theme.MUTED;
   private List<Double> referenceLines = new ArrayList<>();
+  private Double targetLine;
+  private String targetLabel = "";
+  private int cursor = -1;
+  private String cursorLabel = "";
+  private Color cursorColor = Theme.ACCENT;
   private boolean fillArea = true;
   private boolean markExtremes;
   private final String emptyMessage;
@@ -95,6 +100,34 @@ public class LineChart extends JPanel {
   }
 
   /**
+   * Draws a dashed accent line at a price with a tag naming it, e.g. a price alert's target. The
+   * value axis stretches to include it.
+   *
+   * @param value where to draw the line, or null for none
+   * @param label the tag's text, e.g. "TARGET $85.00"
+   */
+  public void setTargetLine(Double value, String label) {
+    this.targetLine = value;
+    this.targetLabel = label == null ? "" : label;
+    repaint();
+  }
+
+  /**
+   * Marks one point of the series with a dot and a tag, e.g. the day a replay is on. The line
+   * after it is drawn greyed out, as not reached yet.
+   *
+   * @param index the point to mark, or -1 for none
+   * @param label the tag's text, e.g. "DAY 53 $83.28"
+   * @param color the dot and tag colour
+   */
+  public void setCursor(int index, String label, Color color) {
+    this.cursor = index;
+    this.cursorLabel = label == null ? "" : label;
+    this.cursorColor = color;
+    repaint();
+  }
+
+  /**
    * Turns the faint fill under the main line on or off.
    *
    * @param fillArea true to fill under the line (the default)
@@ -150,9 +183,15 @@ public class LineChart extends JPanel {
         max = Math.max(max, v);
       }
     }
-    final double margin = (max - min) * 0.08 + 1e-9;
-    final double lo = min - margin;
-    final double hi = max + margin;
+    double axisMin = min;
+    double axisMax = max;
+    if (targetLine != null) {
+      axisMin = Math.min(axisMin, targetLine);
+      axisMax = Math.max(axisMax, targetLine);
+    }
+    final double margin = (axisMax - axisMin) * 0.08 + 1e-9;
+    final double lo = axisMin - margin;
+    final double hi = axisMax + margin;
 
     g.setStroke(
         new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f,
@@ -163,16 +202,23 @@ public class LineChart extends JPanel {
       g.drawLine(0, y, plotW, y);
     }
 
-    final Path2D.Double line = path(values, plotW, plotH, lo, hi);
+    // With a cursor, only the part up to it is drawn in colour; the rest is greyed out.
+    final boolean hasCursor = cursor >= 0 && cursor < values.size();
+    final int reached = hasCursor ? cursor : values.size() - 1;
+    final Path2D.Double line = path(values, 0, reached, plotW, plotH, lo, hi);
     if (fillArea) {
       final Path2D.Double area = (Path2D.Double) line.clone();
-      area.lineTo(plotW, plotH);
+      area.lineTo(toX(reached, plotW), plotH);
       area.lineTo(0, plotH);
       area.closePath();
       g.setColor(Theme.alpha(lineColor, 26));
       g.fill(area);
     }
     g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    if (hasCursor && reached < values.size() - 1) {
+      g.setColor(Theme.DISABLED);
+      g.draw(path(values, reached, values.size() - 1, plotW, plotH, lo, hi));
+    }
     g.setColor(lineColor);
     g.draw(line);
 
@@ -181,7 +227,7 @@ public class LineChart extends JPanel {
           new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f,
               new float[] {6f, 4f}, 0f));
       g.setColor(secondColor);
-      g.draw(path(second, plotW, plotH, lo, hi));
+      g.draw(path(second, 0, second.size() - 1, plotW, plotH, lo, hi));
     }
 
     g.setColor(Theme.MUTED);
@@ -212,15 +258,75 @@ public class LineChart extends JPanel {
         marker(g, toX(dip, plotW), toY(min, plotH, lo, hi), "DIP", min, Theme.DOWN, false);
       }
     }
+    if (targetLine != null) {
+      drawTargetLine(g, plotW, (int) Math.round(toY(targetLine, plotH, lo, hi)));
+    }
+    if (hasCursor) {
+      drawCursor(g, toX(cursor, plotW), toY(values.get(cursor), plotH, lo, hi), plotH);
+    }
     g.dispose();
   }
 
-  private Path2D.Double path(List<Double> series, int plotW, int plotH, double lo, double hi) {
+  /** Draws the target line across the plot, with its tag at the left end. */
+  private void drawTargetLine(Graphics2D g, int plotW, int y) {
+    g.setStroke(
+        new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f,
+            new float[] {6f, 4f}, 0f));
+    g.setColor(Theme.ACCENT);
+    g.drawLine(0, y, plotW, y);
+    if (targetLabel.isEmpty()) {
+      return;
+    }
+    final FontMetrics fm = g.getFontMetrics();
+    final int padX = 6;
+    final int tagW = fm.stringWidth(targetLabel) + 2 * padX;
+    final int tagH = fm.getHeight() + 4;
+    final int tagX = 8;
+    final int tagY = y - tagH / 2;
+    g.setColor(Theme.BG);
+    g.fillRect(tagX, tagY, tagW, tagH);
+    g.setStroke(new BasicStroke(1f));
+    g.setColor(Theme.ACCENT);
+    g.drawRect(tagX, tagY, tagW, tagH);
+    g.drawString(targetLabel, tagX + padX, tagY + 2 + fm.getAscent());
+  }
+
+  /** Draws a faint vertical guide, a filled dot on the line, and the cursor's tag above it. */
+  private void drawCursor(Graphics2D g, double x, double y, int plotH) {
+    final int cx = (int) Math.round(x);
+    final int cy = (int) Math.round(y);
+    g.setStroke(new BasicStroke(1f));
+    g.setColor(Theme.alpha(cursorColor, 90));
+    g.drawLine(cx, PAD, cx, plotH);
+    g.setColor(Theme.alpha(cursorColor, 60));
+    g.fillOval(cx - 10, cy - 10, 20, 20);
+    g.setColor(cursorColor);
+    g.fillOval(cx - 5, cy - 5, 10, 10);
+    g.setColor(Theme.BG);
+    g.setStroke(new BasicStroke(2f));
+    g.drawOval(cx - 5, cy - 5, 10, 10);
+    if (cursorLabel.isEmpty()) {
+      return;
+    }
+    final FontMetrics fm = g.getFontMetrics();
+    final int w = fm.stringWidth(cursorLabel) + 12;
+    final int h = fm.getHeight() + 4;
+    final int left = Math.max(0, Math.min(cx - w / 2, getWidth() - AXIS_WIDTH - w));
+    final int top = Math.max(0, cy - 16 - h);
+    g.setColor(cursorColor);
+    g.fillRect(left, top, w, h);
+    g.setColor(Theme.BG);
+    g.drawString(cursorLabel, left + 6, top + fm.getAscent() + 2);
+  }
+
+  /** Builds the line through points {@code from} to {@code to} of a series, inclusive. */
+  private Path2D.Double path(
+      List<Double> series, int from, int to, int plotW, int plotH, double lo, double hi) {
     final Path2D.Double path = new Path2D.Double();
-    for (int i = 0; i < series.size(); i++) {
+    for (int i = from; i <= to; i++) {
       final double x = toX(i, plotW);
       final double y = toY(series.get(i), plotH, lo, hi);
-      if (i == 0) {
+      if (i == from) {
         path.moveTo(x, y);
       } else {
         path.lineTo(x, y);

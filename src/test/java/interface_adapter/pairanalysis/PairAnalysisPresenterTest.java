@@ -94,6 +94,36 @@ class PairAnalysisPresenterTest {
   }
 
   @Test
+  void suggestionsAreListedForTheUnknownField() {
+    presenter.prepareUnknownSymbolView(
+        new PairAnalysisUnknownSymbolOutputData(
+            "BIG OIL", "KO", true, false,
+            List.of("XOM", "CVX"), List.of("Exxon Mobil Corporation", "Chevron Corporation"),
+            List.of(), List.of()));
+
+    assertEquals(
+        "No stock with symbol \"BIG OIL\". Pick one from the list.",
+        viewModel.getFirstSymbolError());
+    assertEquals(
+        List.of("XOM  Exxon Mobil Corporation", "CVX  Chevron Corporation"),
+        viewModel.getFirstSuggestionLabels());
+    assertEquals(List.of("XOM", "CVX"), viewModel.getFirstSuggestionSymbols());
+    assertEquals(List.of(), viewModel.getSecondSuggestionLabels());
+  }
+
+  @Test
+  void successClearsSuggestions() {
+    presenter.prepareUnknownSymbolView(
+        new PairAnalysisUnknownSymbolOutputData(
+            "BIG OIL", "KO", true, false,
+            List.of("XOM"), List.of("Exxon Mobil Corporation"), List.of(), List.of()));
+
+    presenter.prepareSuccessView(koPep(0.9));
+
+    assertEquals(List.of(), viewModel.getFirstSuggestionLabels());
+  }
+
+  @Test
   void failureShowsErrorAndClearsResultAndFieldErrors() {
     presenter.prepareUnknownSymbolView(
         new PairAnalysisUnknownSymbolOutputData("ZZZZ", "KO", true, false));

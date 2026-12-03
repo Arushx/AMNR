@@ -3,6 +3,7 @@ package app;
 import data_access.AlphaVantageClient;
 import data_access.AlphaVantageParser;
 import data_access.AlphaVantageStockDataAccessObject;
+import data_access.CachingStockDataAccessObject;
 import data_access.FileProfileVectorDataAccessObject;
 import data_access.FileStockListingDataAccessObject;
 import data_access.MiniLmModelFiles;
@@ -22,6 +23,7 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import java.time.Clock;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -59,6 +61,7 @@ public class AppBuilder {
   private static final Path LISTING_FILE = Path.of("data", "listing_status.csv");
   private static final Path MODEL_FOLDER = Path.of("data", "models", "all-MiniLM-L6-v2");
   private static final Path VECTOR_FILE = Path.of("data", "profile_vectors.bin");
+  private static final AlphaVantageParser PARSER = new AlphaVantageParser();
 
   private final CardLayout cardLayout = new CardLayout();
   private final JPanel cardPanel = new JPanel(cardLayout);
@@ -69,6 +72,10 @@ public class AppBuilder {
   private final SemanticSearchViewModel semanticSearchViewModel = new SemanticSearchViewModel();
   private SemanticSearchController semanticSearchController;
   private StockRanker stockRanker;
+
+  private AlphaVantageClient alphaVantageClient;
+  private CachingStockDataAccessObject stockDataAccess;
+  private FileStockListingDataAccessObject listingDataAccess;
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
@@ -89,18 +96,10 @@ public class AppBuilder {
    * @throws IllegalArgumentException if the API key environment variable is not set
    */
   public AppBuilder addSearchStockUseCase() {
-    final AlphaVantageClient client =
-        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
-    final AlphaVantageParser parser = new AlphaVantageParser();
-    final AlphaVantageStockDataAccessObject stockDataAccess =
-        new AlphaVantageStockDataAccessObject(client, parser);
-    final FileStockListingDataAccessObject listingDataAccess =
-        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
-
     final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
     final SearchStockInputBoundary interactor =
         new SearchStockInteractor(
-            listingDataAccess, stockDataAccess, stockDataAccess, presenter, stockRanker());
+            listingDataAccess(), stockDataAccess(), stockDataAccess(), presenter, stockRanker());
     searchStockController = new SearchStockController(interactor);
     return this;
   }
@@ -121,6 +120,41 @@ public class AppBuilder {
         new SemanticSearchInteractor(stockRanker(), presenter);
     semanticSearchController = new SemanticSearchController(interactor);
     return this;
+  }
+
+  /**
+   * Creates the shared Alpha Vantage data access on first use. Every tab uses this one client,
+   * so its one-request-per-second spacing covers all of them, and one cache, so a stock fetched
+   * in one tab (or for one chart range) is not fetched again.
+   *
+   * @throws IllegalArgumentException if the API key environment variable is not set
+   */
+  private CachingStockDataAccessObject stockDataAccess() {
+    if (stockDataAccess == null) {
+      final AlphaVantageStockDataAccessObject api =
+          new AlphaVantageStockDataAccessObject(alphaVantageClient(), PARSER);
+      stockDataAccess =
+          new CachingStockDataAccessObject(
+              api, api, Clock.systemUTC(), CachingStockDataAccessObject.DEFAULT_LIFETIME);
+    }
+    return stockDataAccess;
+  }
+
+  /** Creates the shared list of every stock on first use. */
+  private FileStockListingDataAccessObject listingDataAccess() {
+    if (listingDataAccess == null) {
+      listingDataAccess =
+          new FileStockListingDataAccessObject(LISTING_FILE, alphaVantageClient(), PARSER);
+    }
+    return listingDataAccess;
+  }
+
+  /** Creates the one Alpha Vantage client on first use, with the key from the environment. */
+  private AlphaVantageClient alphaVantageClient() {
+    if (alphaVantageClient == null) {
+      alphaVantageClient = new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
+    }
+    return alphaVantageClient;
   }
 
   /** Creates the shared semantic ranker on first use, so both use cases use one copy. */
@@ -149,17 +183,10 @@ public class AppBuilder {
    * @throws IllegalArgumentException if the API key environment variable is not set
    */
   public AppBuilder addPairAnalysisUseCase() {
-    final AlphaVantageClient client =
-        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
-    final AlphaVantageParser parser = new AlphaVantageParser();
-    final AlphaVantageStockDataAccessObject stockDataAccess =
-        new AlphaVantageStockDataAccessObject(client, parser);
-    final FileStockListingDataAccessObject listingDataAccess =
-        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
-
     final PairAnalysisPresenter presenter = new PairAnalysisPresenter(pairAnalysisViewModel);
     final PairAnalysisInputBoundary interactor =
-        new PairAnalysisInteractor(listingDataAccess, stockDataAccess, presenter);
+        new PairAnalysisInteractor(
+            listingDataAccess(), stockDataAccess(), presenter, stockRanker());
     pairAnalysisController = new PairAnalysisController(interactor);
     return this;
   }

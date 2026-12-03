@@ -50,6 +50,17 @@
                 <version>3.1.2</version>
             </plugin>
 
+            <!-- Runs the app with `mvn compile exec:java`. Needs the ALPHA_VANTAGE_API_KEY
+                 environment variable, like running app.Main from the IDE. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.3</version>
+                <configuration>
+                    <mainClass>app.Main</mainClass>
+                </configuration>
+            </plugin>
+
             <!-- Google Java Style, same rules and version as the course notes.
                  Runs in the validate phase, so `mvn compile` fails on style errors.
                  Point the CheckStyle-IDEA plugin at checkstyle/google_checks.xml

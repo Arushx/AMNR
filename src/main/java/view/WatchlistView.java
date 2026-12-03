@@ -1,0 +1,399 @@
+package view;
+
+import interface_adapter.search_stock.SearchStockController;
+import interface_adapter.search_stock.SearchStockState;
+import interface_adapter.search_stock.SearchStockViewModel;
+import interface_adapter.search_stock.SearchStockViewModelListener;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.event.KeyEvent;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import view.tui.LineChart;
+import view.tui.Shortcuts;
+import view.tui.Theme;
+import view.tui.TuiButton;
+import view.tui.TuiPanel;
+
+/**
+ * Tab 1: the watchlist and stock search. The user types a ticker or company name; a single
+ * match shows its quote and price chart, several matches open a list to pick from.
+ *
+ * <p>The watchlist, the news explanation and price alerts are laid out but empty until their
+ * use cases exist. The view only reads {@link SearchStockViewModel} and calls
+ * {@link SearchStockController}.
+ */
+public class WatchlistView extends JPanel implements SearchStockViewModelListener {
+
+  /** The card name of this tab. */
+  public static final String VIEW_NAME = "watchlist";
+
+  private static final String CARD_EMPTY = "empty";
+  private static final String CARD_STOCK = "stock";
+
+  private final SearchStockController controller;
+  private final SearchStockViewModel viewModel;
+  private final Consumer<String> openInResearch;
+
+  private final JTextField searchField = new JTextField();
+  private final JPanel searchBox = new JPanel(new BorderLayout(10, 0));
+  private final JLabel searchMessage =
+      Theme.label(SearchStockViewModel.NO_MESSAGE, 12f, false, Theme.MUTED);
+  private final JPopupMenu matchesMenu = new JPopupMenu();
+
+  private final CardLayout detailCards = new CardLayout();
+  private final JPanel detail = new JPanel(detailCards);
+  private final JLabel symbolLabel = Theme.label("", 24f, true, Theme.TEXT);
+  private final JLabel priceLabel = Theme.label("", 34f, false, Theme.TEXT);
+  private final JLabel changeLabel = Theme.label("", 15f, false, Theme.UP);
+  private final JLabel asOfLabel = Theme.label("", 12f, false, Theme.MUTED);
+
+  private final Map<String, TuiButton> pills = new LinkedHashMap<>();
+  private final JLabel rangeChange = Theme.label("", 12f, false, Theme.TEXT);
+  private final JLabel highLabel = Theme.label("", 12f, false, Theme.TEXT);
+  private final JLabel lowLabel = Theme.label("", 12f, false, Theme.TEXT);
+  private final LineChart chart = new LineChart(SearchStockViewModel.CHART_EMPTY);
+
+  /** The range button the user last chose; new searches show this range too. */
+  private String selectedRange = SearchStockViewModel.DEFAULT_RANGE;
+  private boolean running;
+
+  /**
+   * Creates the tab and registers it with its view model.
+   *
+   * @param controller starts a stock search
+   * @param viewModel the search result to display
+   * @param openInResearch called with a ticker when the user wants to compare it in Research
+   */
+  public WatchlistView(
+      SearchStockController controller,
+      SearchStockViewModel viewModel,
+      Consumer<String> openInResearch) {
+    super(new BorderLayout(16, 16));
+    this.controller = controller;
+    this.viewModel = viewModel;
+    this.openInResearch = openInResearch;
+    viewModel.addListener(this);
+
+    setBackground(Theme.BG);
+    setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+    add(buildWatchlist(), BorderLayout.WEST);
+
+    final JPanel main = new JPanel(new BorderLayout(0, 16));
+    main.setOpaque(false);
+    main.add(buildSearch(), BorderLayout.NORTH);
+    main.add(buildDetail(), BorderLayout.CENTER);
+    main.add(buildBottomRow(), BorderLayout.SOUTH);
+    add(main, BorderLayout.CENTER);
+
+    bindSlashToSearch();
+  }
+
+  private JComponent buildWatchlist() {
+    final TuiPanel panel =
+        new TuiPanel(
+            SearchStockViewModel.WATCHLIST_TITLE,
+            Theme.label(SearchStockViewModel.WATCHLIST_COUNT_TEXT, 12f, false, Theme.MUTED));
+    panel.getContent().add(
+        TuiPanel.emptyState(SearchStockViewModel.WATCHLIST_EMPTY_TEXT),
+        BorderLayout.NORTH);
+    panel.setPreferredSize(new Dimension(300, 10));
+    return panel;
+  }
+
+  private JComponent buildSearch() {
+    searchBox.setBackground(Theme.PANEL);
+    searchBox.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(Theme.BORDER),
+            BorderFactory.createEmptyBorder(0, 14, 0, 10)));
+    searchField.setFont(Theme.font(15f, false));
+    searchField.setForeground(Theme.TEXT);
+    searchField.setCaretColor(Theme.TEXT);
+    searchField.setBackground(Theme.PANEL);
+    searchField.setBorder(BorderFactory.createEmptyBorder(14, 0, 14, 0));
+    searchField.setToolTipText(SearchStockViewModel.SEARCH_TOOLTIP);
+    searchField.addActionListener(event -> runSearch(searchField.getText()));
+    searchBox.add(searchField, BorderLayout.CENTER);
+    final JLabel enter = Theme.label(SearchStockViewModel.SEARCH_KEY_HINT, 11f, false, Theme.MUTED);
+    enter.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+    searchBox.add(enter, BorderLayout.EAST);
+
+    final JPanel column = new JPanel(new BorderLayout(0, 6));
+    column.setOpaque(false);
+    column.add(searchBox, BorderLayout.CENTER);
+    column.add(searchMessage, BorderLayout.SOUTH);
+    return column;
+  }
+
+  private JComponent buildDetail() {
+    final TuiPanel panel = new TuiPanel();
+    detail.setOpaque(false);
+    detail.add(
+        TuiPanel.emptyState(SearchStockViewModel.DETAIL_EMPTY_TEXT),
+        CARD_EMPTY);
+    detail.add(buildStockCard(), CARD_STOCK);
+    panel.getContent().add(detail, BorderLayout.CENTER);
+    return panel;
+  }
+
+  private JComponent buildStockCard() {
+    final JPanel card = new JPanel(new BorderLayout(0, 16));
+    card.setOpaque(false);
+    card.setBorder(BorderFactory.createEmptyBorder(20, 20, 16, 20));
+
+    final JPanel quote = new JPanel();
+    quote.setOpaque(false);
+    quote.setLayout(new BoxLayout(quote, BoxLayout.Y_AXIS));
+    final JPanel priceRow = TuiPanel.row(12, priceLabel, changeLabel);
+    for (JComponent part : new JComponent[] {symbolLabel, priceRow, asOfLabel}) {
+      part.setAlignmentX(Component.LEFT_ALIGNMENT);
+      quote.add(part);
+      quote.add(Box.createVerticalStrut(4));
+    }
+
+    final TuiButton addToWatchlist =
+        new TuiButton(SearchStockViewModel.ADD_TO_WATCHLIST_LABEL, TuiButton.Style.GHOST);
+    addToWatchlist.setEnabled(false);
+    addToWatchlist.setToolTipText(SearchStockViewModel.ADD_TO_WATCHLIST_TOOLTIP);
+    final TuiButton compare =
+        new TuiButton(SearchStockViewModel.COMPARE_LABEL, TuiButton.Style.GHOST);
+    compare.addActionListener(event -> openInResearch.accept(symbolLabel.getText()));
+    final JPanel actions = TuiPanel.row(8, addToWatchlist, compare);
+    final JPanel actionsHolder = new JPanel(new BorderLayout());
+    actionsHolder.setOpaque(false);
+    actionsHolder.add(actions, BorderLayout.SOUTH);
+
+    final JPanel header = new JPanel(new BorderLayout(32, 0));
+    header.setOpaque(false);
+    header.add(quote, BorderLayout.WEST);
+    header.add(actionsHolder, BorderLayout.EAST);
+    card.add(header, BorderLayout.NORTH);
+
+    final JPanel chartArea = new JPanel(new BorderLayout(0, 12));
+    chartArea.setOpaque(false);
+    chartArea.add(buildRangeRow(), BorderLayout.NORTH);
+    chart.setMarkExtremes(true);
+    chartArea.add(chart, BorderLayout.CENTER);
+    card.add(chartArea, BorderLayout.CENTER);
+    return card;
+  }
+
+  private JComponent buildRangeRow() {
+    final JPanel group = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 3));
+    group.setBackground(Theme.BG);
+    group.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+    for (String range : SearchStockViewModel.RANGE_LABELS) {
+      final TuiButton pill = new TuiButton(range, TuiButton.Style.PILL);
+      pill.setActive(range.equals(selectedRange));
+      pill.addActionListener(event -> selectRange(range));
+      pills.put(range, pill);
+      group.add(pill);
+    }
+
+    final JPanel stats =
+        TuiPanel.row(
+            16,
+            Theme.label(SearchStockViewModel.RANGE_CHANGE_CAPTION, 12f, false, Theme.MUTED),
+            rangeChange,
+            Theme.label(SearchStockViewModel.HIGH_CAPTION, 12f, false, Theme.MUTED),
+            highLabel,
+            Theme.label(SearchStockViewModel.LOW_CAPTION, 12f, false, Theme.MUTED),
+            lowLabel);
+
+    final JPanel row = new JPanel(new BorderLayout(12, 0));
+    row.setOpaque(false);
+    row.add(group, BorderLayout.WEST);
+    row.add(stats, BorderLayout.EAST);
+    return row;
+  }
+
+  private JComponent buildBottomRow() {
+    final TuiPanel why = new TuiPanel(SearchStockViewModel.EXPLAIN_TITLE, null);
+    why.getContent().add(
+        TuiPanel.emptyState(SearchStockViewModel.EXPLAIN_EMPTY_TEXT),
+        BorderLayout.CENTER);
+
+    final TuiPanel alert = new TuiPanel(SearchStockViewModel.ALERT_TITLE, null);
+    final JPanel form = new JPanel(new GridBagLayout());
+    form.setOpaque(false);
+    form.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+    final GridBagConstraints c = new GridBagConstraints();
+    c.gridx = 0;
+    c.fill = GridBagConstraints.HORIZONTAL;
+    c.weightx = 1;
+    c.insets = new java.awt.Insets(0, 0, 6, 0);
+    for (String caption : new String[] {
+        SearchStockViewModel.ALERT_ABOVE_CAPTION, SearchStockViewModel.ALERT_BELOW_CAPTION}) {
+      final JTextField field = Theme.textField(10);
+      field.setEnabled(false);
+      final JLabel label = Theme.label(caption, 12f, false, Theme.MUTED);
+      form.add(label, c);
+      form.add(field, c);
+    }
+    final TuiButton set =
+        new TuiButton(SearchStockViewModel.ALERT_BUTTON_LABEL, TuiButton.Style.PRIMARY);
+    set.setEnabled(false);
+    set.setToolTipText(SearchStockViewModel.ALERT_TOOLTIP);
+    c.insets = new java.awt.Insets(6, 0, 0, 0);
+    form.add(set, c);
+    alert.getContent().add(form, BorderLayout.CENTER);
+
+    final JPanel row = new JPanel(new GridBagLayout());
+    row.setOpaque(false);
+    final GridBagConstraints rc = new GridBagConstraints();
+    rc.fill = GridBagConstraints.BOTH;
+    rc.weighty = 1;
+    rc.weightx = 2;
+    row.add(why, rc);
+    rc.weightx = 1;
+    rc.insets = new java.awt.Insets(0, 16, 0, 0);
+    row.add(alert, rc);
+    row.setPreferredSize(new Dimension(10, 230));
+    return row;
+  }
+
+  /** Lets the user press "/" anywhere in the tab to jump to the search field. */
+  private void bindSlashToSearch() {
+    Shortcuts.bindOutsideText(
+        this, KeyStroke.getKeyStroke(KeyEvent.VK_SLASH, 0), "focusSearch", () -> {
+          if (isShowing()) {
+            searchField.requestFocusInWindow();
+            searchField.selectAll();
+          }
+        });
+  }
+
+  /** Runs the search off the Swing thread, since it may wait on network requests. */
+  private void runSearch(String query) {
+    if (query == null || query.isBlank()) {
+      return;
+    }
+    final String range = selectedRange;
+    run(() -> controller.execute(query, range));
+  }
+
+  /**
+   * Highlights the chosen range button and, if a stock is shown, asks for its prices over that
+   * range. The use case works out the dates; this only passes the button's label on. Ignored
+   * while a request is running, so the highlight always matches what is asked for.
+   */
+  private void selectRange(String range) {
+    if (running || range.equals(selectedRange)) {
+      return;
+    }
+    selectedRange = range;
+    for (Map.Entry<String, TuiButton> pill : pills.entrySet()) {
+      pill.getValue().setActive(pill.getKey().equals(range));
+    }
+    final String symbol = viewModel.getState().getSymbol();
+    if (!symbol.isEmpty()) {
+      run(() -> controller.execute(symbol, range));
+    }
+  }
+
+  /** Runs a request off the Swing thread, one at a time, since it may wait on the network. */
+  private void run(Runnable request) {
+    if (running) {
+      return;
+    }
+    running = true;
+    TuiPanel.show(searchMessage, SearchStockViewModel.SEARCHING_TEXT, Theme.MUTED);
+    new SwingWorker<Void, Void>() {
+      @Override
+      protected Void doInBackground() {
+        request.run();
+        return null;
+      }
+
+      @Override
+      protected void done() {
+        running = false;
+        try {
+          get();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+          TuiPanel.show(
+              searchMessage,
+              SearchStockViewModel.UNEXPECTED_ERROR_PREFIX + e.getCause().getMessage(),
+              Theme.DOWN);
+        }
+      }
+    }.execute();
+  }
+
+  @Override
+  public void stateChanged() {
+    // The presenter runs on the background worker thread; Swing must be updated on the EDT.
+    SwingUtilities.invokeLater(this::refresh);
+  }
+
+  /** Copies the view model onto the screen. */
+  private void refresh() {
+    final SearchStockState state = viewModel.getState();
+    if (state.getError() != null) {
+      TuiPanel.show(searchMessage, state.getError(), Theme.DOWN);
+      return;
+    }
+    TuiPanel.show(searchMessage, SearchStockViewModel.NO_MESSAGE, Theme.MUTED);
+
+    if (!state.getMatchLabels().isEmpty()) {
+      showMatches(state.getMatchLabels(), state.getMatchSymbols());
+      return;
+    }
+    if (state.getSymbol().isEmpty()) {
+      return;
+    }
+    symbolLabel.setText(state.getSymbol());
+    priceLabel.setText(state.getPriceText());
+    TuiPanel.show(changeLabel, state.getChangeText(), state.isUp() ? Theme.UP : Theme.DOWN);
+    asOfLabel.setText(state.getAsOfText());
+    detailCards.show(detail, CARD_STOCK);
+
+    chart.setSeries(
+        state.getChartDateLabels(),
+        state.getChartCloses(),
+        state.isRangeUp() ? Theme.UP : Theme.DOWN);
+    TuiPanel.show(
+        rangeChange, state.getRangeChangeText(), state.isRangeUp() ? Theme.UP : Theme.DOWN);
+    highLabel.setText(state.getHighText());
+    lowLabel.setText(state.getLowText());
+  }
+
+  private void showMatches(List<String> labels, List<String> symbols) {
+    matchesMenu.removeAll();
+    for (int i = 0; i < labels.size(); i++) {
+      final String symbol = symbols.get(i);
+      final JMenuItem item = new JMenuItem(labels.get(i));
+      item.setFont(Theme.font(13f, false));
+      item.setPreferredSize(new Dimension(searchBox.getWidth(), 36));
+      item.addActionListener(event -> {
+        searchField.setText(symbol);
+        runSearch(symbol);
+      });
+      matchesMenu.add(item);
+    }
+    matchesMenu.show(searchBox, 0, searchBox.getHeight() + 2);
+  }
+}

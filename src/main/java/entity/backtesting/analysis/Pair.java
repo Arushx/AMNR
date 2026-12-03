@@ -4,7 +4,6 @@ import entity.PriceHistory;
 import entity.PricePoint;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -88,7 +87,7 @@ public class Pair {
    * @return the shared dates
    */
   public List<LocalDate> getSharedDates() {
-    return Collections.unmodifiableList(aligned.dates);
+    return List.copyOf(aligned.dates);
   }
 
   /**
@@ -119,7 +118,7 @@ public class Pair {
   public List<Double> getSpreadScores() {
     final List<Double> spread = spread();
     if (spread.isEmpty()) {
-      return Collections.emptyList();
+      return List.of();
     }
     final double mean = mean(spread);
     final double deviation = deviation(spread, mean);
@@ -127,7 +126,7 @@ public class Pair {
     for (double value : spread) {
       scores.add(standardize(value, mean, deviation));
     }
-    return Collections.unmodifiableList(scores);
+    return List.copyOf(scores);
   }
 
   /**
@@ -157,7 +156,7 @@ public class Pair {
         scores.add(standardize(spread.get(i), mean, deviation(window, mean)));
       }
     }
-    return Collections.unmodifiableList(scores);
+    return List.copyOf(scores);
   }
 
   /**
@@ -166,7 +165,7 @@ public class Pair {
    * @return one value per shared date
    */
   public List<Double> getFirstCloses() {
-    return Collections.unmodifiableList(aligned.firstCloses);
+    return List.copyOf(aligned.firstCloses);
   }
 
   /**
@@ -175,7 +174,7 @@ public class Pair {
    * @return one value per shared date
    */
   public List<Double> getSecondCloses() {
-    return Collections.unmodifiableList(aligned.secondCloses);
+    return List.copyOf(aligned.secondCloses);
   }
 
   /**
@@ -233,7 +232,7 @@ public class Pair {
     for (double close : closes) {
       result.add(close / closes.get(0) * NORMALIZED_START);
     }
-    return Collections.unmodifiableList(result);
+    return List.copyOf(result);
   }
 
   private static List<Double> returns(List<Double> closes) {
@@ -241,7 +240,7 @@ public class Pair {
     for (int i = 1; i < closes.size(); i++) {
       result.add((closes.get(i) - closes.get(i - 1)) / closes.get(i - 1));
     }
-    return Collections.unmodifiableList(result);
+    return List.copyOf(result);
   }
 
   /** Calculates the Pearson correlation of two equally sized series. */

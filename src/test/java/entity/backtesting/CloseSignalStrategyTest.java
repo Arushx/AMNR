@@ -146,4 +146,14 @@ class CloseSignalStrategyTest {
       return false;
     }
   }
+
+  @Test
+  void returnedListsCannotBeChanged() {
+    final ScriptedStrategy strategy =
+        new ScriptedStrategy(List.of(10.0, 11.0, 12.0), true, false, false);
+
+    assertThrows(UnsupportedOperationException.class, () -> strategy.getDates().clear());
+    assertThrows(UnsupportedOperationException.class, () -> strategy.getCloses().clear());
+    assertThrows(UnsupportedOperationException.class, () -> strategy.getTrades().clear());
+  }
 }

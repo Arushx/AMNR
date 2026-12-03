@@ -2,7 +2,6 @@ package entity.backtesting;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -63,7 +62,7 @@ public abstract class CloseSignalStrategy implements TradingStrategy {
   @Override
   public List<Trade> getTrades() {
     if (trades == null) {
-      trades = Collections.unmodifiableList(simulate());
+      trades = List.copyOf(simulate());
     }
     return trades;
   }

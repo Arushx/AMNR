@@ -275,4 +275,17 @@ class PairTest {
 
     assertThrows(IllegalArgumentException.class, () -> pair.getRollingSpreadScores(1));
   }
+
+  @Test
+  void returnedListsCannotBeChanged() {
+    final Pair pair = new Pair(history("A", 10, 11, 12), history("B", 20, 21, 23));
+
+    assertThrows(UnsupportedOperationException.class, () -> pair.getSharedDates().clear());
+    assertThrows(UnsupportedOperationException.class, () -> pair.getFirstCloses().clear());
+    assertThrows(UnsupportedOperationException.class, () -> pair.getSecondCloses().clear());
+    assertThrows(UnsupportedOperationException.class, () -> pair.getSpreadScores().clear());
+    assertThrows(
+        UnsupportedOperationException.class, () -> pair.getRollingSpreadScores(2).clear());
+    assertThrows(UnsupportedOperationException.class, () -> pair.getFirstReturns().clear());
+  }
 }

@@ -8,14 +8,16 @@ import use_case.search_stock.SearchStockInputData;
 /** Turns the user's search into input data and starts the Search Stock use case. */
 public class SearchStockController {
 
-  /** How far back each range button reaches. "MAX" is missing on purpose: it means everything. */
+  /**
+   * How far back each range button reaches. "100D" is missing on purpose: the history holds the
+   * last 100 trading days, so it means everything.
+   */
   private static final Map<String, Period> RANGES =
       Map.of(
+          "1D", Period.ofDays(1),
+          "1W", Period.ofWeeks(1),
           "1M", Period.ofMonths(1),
-          "3M", Period.ofMonths(3),
-          "6M", Period.ofMonths(6),
-          "1Y", Period.ofYears(1),
-          "5Y", Period.ofYears(5));
+          "3M", Period.ofMonths(3));
 
   private final SearchStockInputBoundary interactor;
 
@@ -46,7 +48,7 @@ public class SearchStockController {
    * already shown. Like {@link #execute(String)}, call it off the Swing Event Dispatch Thread.
    *
    * @param query the text the user typed, or the ticker of the stock to show
-   * @param rangeLabel one of {@link SearchStockViewModel#RANGE_LABELS}; "MAX" shows everything
+   * @param rangeLabel one of {@link SearchStockViewModel#RANGE_LABELS}; "100D" shows everything
    */
   public void execute(String query, String rangeLabel) {
     interactor.execute(new SearchStockInputData(query, RANGES.get(rangeLabel)));

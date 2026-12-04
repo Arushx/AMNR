@@ -1,0 +1,388 @@
+@startuml
+' Use Case 1: Search Stock. Every class in the use case, with all fields, constructors and methods.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, ~ package-private, # protected, for static members.
+skinparam dpi 150
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 1: Search Stock
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + main(args : String[]) : void
+  }
+  class AppBuilder {
+    - TITLE : String = "AMNR"
+    - LISTING_FILE : Path = data/listing_status.csv
+    - cardLayout : CardLayout
+    - cardPanel : JPanel
+    - searchStockViewModel : SearchStockViewModel
+    - searchStockController : SearchStockController
+    - pairAnalysisViewModel : PairAnalysisViewModel
+    - pairAnalysisController : PairAnalysisController
+    + addSearchStockUseCase() : AppBuilder
+    + addPairAnalysisUseCase() : AppBuilder
+    + addPairAnalysisView() : AppBuilder
+    + build() : JFrame
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class SearchStockController {
+    - interactor : SearchStockInputBoundary
+    + SearchStockController(interactor : SearchStockInputBoundary)
+    + execute(query : String) : void
+  }
+  class SearchStockPresenter {
+    - AS_OF_FORMAT : DateTimeFormatter
+    - viewModel : SearchStockViewModel
+    + SearchStockPresenter(viewModel : SearchStockViewModel)
+    + prepareSuccessView(outputData : SearchStockOutputData) : void
+    + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SearchStockViewModel {
+    + VIEW_NAME : String = "search stock"
+    - listeners : List<SearchStockViewModelListener>
+    - state : SearchStockState
+    + getState() : SearchStockState
+    + setState(state : SearchStockState) : void
+    + addListener(listener : SearchStockViewModelListener) : void
+    + notifyStateChanged() : void
+  }
+  interface SearchStockViewModelListener {
+    + stateChanged() : void
+  }
+  class SearchStockState {
+    - symbol : String
+    - priceText : String
+    - changeText : String
+    - asOfText : String
+    - up : boolean
+    - chartDates : List<LocalDate>
+    - chartCloses : List<Double>
+    - matchLabels : List<String>
+    - matchSymbols : List<String>
+    - error : String
+    + getSymbol() : String
+    + setSymbol(symbol : String) : void
+    + getPriceText() : String
+    + setPriceText(priceText : String) : void
+    + getChangeText() : String
+    + setChangeText(changeText : String) : void
+    + getAsOfText() : String
+    + setAsOfText(asOfText : String) : void
+    + isUp() : boolean
+    + setUp(up : boolean) : void
+    + getChartDates() : List<LocalDate>
+    + setChartDates(chartDates : List<LocalDate>) : void
+    + getChartCloses() : List<Double>
+    + setChartCloses(chartCloses : List<Double>) : void
+    + getMatchLabels() : List<String>
+    + setMatchLabels(matchLabels : List<String>) : void
+    + getMatchSymbols() : List<String>
+    + setMatchSymbols(matchSymbols : List<String>) : void
+    + getError() : String
+    + setError(error : String) : void
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface SearchStockInputBoundary {
+    + execute(inputData : SearchStockInputData) : void
+  }
+  class SearchStockInputData {
+    - query : String
+    + SearchStockInputData(query : String)
+    + getQuery() : String
+  }
+  class SearchStockInteractor {
+    ~ MAX_MATCHES : int = 5
+    - TICKER_PATTERN : String
+    - listingDataAccess : StockListingDataAccessInterface
+    - quoteDataAccess : QuoteDataAccessInterface
+    - historyDataAccess : PriceHistoryDataAccessInterface
+    - presenter : SearchStockOutputBoundary
+    + SearchStockInteractor(listingDataAccess : StockListingDataAccessInterface,
+    {method}      quoteDataAccess : QuoteDataAccessInterface,
+    {method}      historyDataAccess : PriceHistoryDataAccessInterface,
+    {method}      presenter : SearchStockOutputBoundary)
+    + execute(inputData : SearchStockInputData) : void
+    - showStock(ticker : String) : void
+    - showMatches(query : String, matches : List<StockListing>) : void
+  }
+  interface SearchStockOutputBoundary {
+    + prepareSuccessView(outputData : SearchStockOutputData) : void
+    + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SearchStockOutputData {
+    - symbol : String
+    - price : double
+    - change : double
+    - changePercent : double
+    - latestTradingDay : LocalDate
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    + SearchStockOutputData(symbol : String,
+    {method}      price : double,
+    {method}      change : double,
+    {method}      changePercent : double,
+    {method}      latestTradingDay : LocalDate,
+    {method}      dates : List<LocalDate>,
+    {method}      closes : List<Double>)
+    + getSymbol() : String
+    + getPrice() : double
+    + getChange() : double
+    + getChangePercent() : double
+    + getLatestTradingDay() : LocalDate
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+  }
+  class SearchStockMatchesOutputData {
+    - query : String
+    - symbols : List<String>
+    - names : List<String>
+    - exchanges : List<String>
+    + SearchStockMatchesOutputData(query : String,
+    {method}      symbols : List<String>,
+    {method}      names : List<String>,
+    {method}      exchanges : List<String>)
+    + getQuery() : String
+    + getSymbols() : List<String>
+    + getNames() : List<String>
+    + getExchanges() : List<String>
+  }
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  interface QuoteDataAccessInterface {
+    + getQuote(symbol : String) : Quote
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class StockDirectory {
+    - NO_MATCH : int = Integer.MAX_VALUE
+    - listings : List<StockListing>
+    - bySymbol : Map<String, StockListing>
+    + StockDirectory(listings : List<StockListing>)
+    + findBySymbol(symbol : String) : StockListing
+    + searchByName(query : String, limit : int) : List<StockListing>
+    - rank(listing : StockListing, text : String) : int
+  }
+  class StockListing {
+    - symbol : String
+    - name : String
+    - exchange : String
+    + StockListing(symbol : String, name : String, exchange : String)
+    + getSymbol() : String
+    + getName() : String
+    + getExchange() : String
+  }
+  class Quote {
+    - symbol : String
+    - price : double
+    - change : double
+    - changePercent : double
+    - latestTradingDay : LocalDate
+    + Quote(symbol : String,
+    {method}      price : double,
+    {method}      change : double,
+    {method}      changePercent : double,
+    {method}      latestTradingDay : LocalDate)
+    + getSymbol() : String
+    + getPrice() : double
+    + getChange() : double
+    + getChangePercent() : double
+    + getLatestTradingDay() : LocalDate
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + PriceHistory(symbol : String, points : List<PricePoint>)
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+    + isEmpty() : boolean
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+    - requireNotEmpty() : void
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + PricePoint(date : LocalDate,
+    {method}      open : double,
+    {method}      high : double,
+    {method}      low : double,
+    {method}      close : double,
+    {method}      volume : long)
+    + getDate() : LocalDate
+    + getOpen() : double
+    + getHigh() : double
+    + getLow() : double
+    + getClose() : double
+    + getVolume() : long
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class FileStockListingDataAccessObject {
+    - file : Path
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    - cached : List<StockListing>
+    + FileStockListingDataAccessObject(file : Path,
+    {method}      client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getListings() : List<StockListing>
+    - loadCsv() : String
+  }
+  class AlphaVantageStockDataAccessObject {
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    + AlphaVantageStockDataAccessObject(client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getQuote(symbol : String) : Quote
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class AlphaVantageClient {
+    - BASE_URL : String
+    - MIN_GAP_MILLIS : long = 1100
+    - apiKey : String
+    - httpClient : OkHttpClient
+    - lastRequestMillis : long
+    + AlphaVantageClient(apiKey : String)
+    + fetchGlobalQuote(symbol : String) : JSONObject
+    + fetchDailyTimeSeries(symbol : String) : JSONObject
+    + fetchListingStatus() : String
+    - query(function : String, paramName : String, paramValue : String) : JSONObject
+    - buildUrl(function : String, paramName : String, paramValue : String) : HttpUrl
+    - send(url : HttpUrl) : String
+    - waitForRateLimit() : void
+    - parseAndCheck(text : String) : JSONObject
+    ~ checkForApiError(json : JSONObject) : void
+  }
+  class AlphaVantageParser {
+    - GLOBAL_QUOTE : String = "Global Quote"
+    - QUOTE_SYMBOL : String = "01. symbol"
+    - QUOTE_PRICE : String = "05. price"
+    - QUOTE_DAY : String = "07. latest trading day"
+    - QUOTE_CHANGE : String = "09. change"
+    - QUOTE_CHANGE_PERCENT : String = "10. change percent"
+    - META_DATA : String = "Meta Data"
+    - META_SYMBOL : String = "2. Symbol"
+    {field} - DAILY_SERIES : String = "Time Series (Daily)"
+    - OPEN : String = "1. open"
+    - HIGH : String = "2. high"
+    - LOW : String = "3. low"
+    - CLOSE : String = "4. close"
+    - VOLUME : String = "5. volume"
+    - LISTING_HEADER : String = "symbol,name,exchange"
+    + parseQuote(json : JSONObject) : Quote
+    + parseDailyHistory(json : JSONObject) : PriceHistory
+    + parseListings(csv : String) : List<StockListing>
+  }
+  class AlphaVantageException <<extends Exception>> {
+    + AlphaVantageException(message : String)
+    + AlphaVantageException(message : String, cause : Throwable)
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns, as the course notes do in ca.puml,
+' so the diagram is roughly screen-shaped instead of one very wide row.
+SearchStockController -[hidden]down- SearchStockPresenter
+SearchStockPresenter -[hidden]down- SearchStockViewModel
+SearchStockInputBoundary -[hidden]down- SearchStockInputData
+SearchStockInputData -[hidden]down- StockDataUnavailableException
+SearchStockOutputBoundary -[hidden]down- SearchStockOutputData
+SearchStockOutputData -[hidden]down- SearchStockMatchesOutputData
+StockListingDataAccessInterface -[hidden]down- QuoteDataAccessInterface
+QuoteDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+StockDirectory -[hidden]down- StockListing
+Quote -[hidden]down- PriceHistory
+PriceHistory -[hidden]down- PricePoint
+FileStockListingDataAccessObject -[hidden]down- AlphaVantageStockDataAccessObject
+AlphaVantageClient -[hidden]down- AlphaVantageParser
+AlphaVantageParser -[hidden]down- AlphaVantageException
+Main -[hidden]down- AppBuilder
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements.
+
+' Main component
+Main --> AppBuilder
+AppBuilder --> SearchStockViewModel
+AppBuilder --> SearchStockController
+
+' Interface adapters
+SearchStockController --> SearchStockInputBoundary
+SearchStockController --> SearchStockInputData
+SearchStockPresenter ..|> SearchStockOutputBoundary
+SearchStockPresenter --> SearchStockOutputData
+SearchStockPresenter --> SearchStockViewModel
+SearchStockViewModel --> SearchStockState
+SearchStockViewModel --> SearchStockViewModelListener
+
+' Application business rules
+SearchStockInteractor ..|> SearchStockInputBoundary
+SearchStockInteractor --> SearchStockOutputBoundary
+SearchStockInteractor --> SearchStockOutputData
+SearchStockInteractor --> SearchStockMatchesOutputData
+SearchStockInteractor --> StockListingDataAccessInterface
+SearchStockInteractor --> QuoteDataAccessInterface
+SearchStockInteractor --> PriceHistoryDataAccessInterface
+SearchStockInteractor --> StockDirectory
+
+' Enterprise business rules
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion)
+FileStockListingDataAccessObject ..|> StockListingDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> QuoteDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> PriceHistoryDataAccessInterface
+FileStockListingDataAccessObject --> AlphaVantageClient
+FileStockListingDataAccessObject --> AlphaVantageParser
+AlphaVantageStockDataAccessObject --> AlphaVantageClient
+AlphaVantageStockDataAccessObject --> AlphaVantageParser
+
+@enduml

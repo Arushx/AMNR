@@ -10,10 +10,13 @@ public class SearchStockViewModel {
 
   public static final String VIEW_NAME = "search stock";
 
-  /** The chart's range buttons, shortest first. */
-  public static final List<String> RANGE_LABELS = List.of("1M", "3M", "6M", "1Y", "5Y", "MAX");
+  /**
+   * The chart's range buttons, shortest first. The price history holds the last 100 trading days,
+   * so "100D" is all of it.
+   */
+  public static final List<String> RANGE_LABELS = List.of("1D", "1W", "1M", "3M", "100D");
   /** The range shown after a new search. */
-  public static final String DEFAULT_RANGE = "6M";
+  public static final String DEFAULT_RANGE = "1M";
 
   // Search
   public static final String SEARCH_TOOLTIP =

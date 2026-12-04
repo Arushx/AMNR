@@ -285,4 +285,21 @@ class SearchStockInteractorTest {
     assertEquals(130.0, out.getRangeHigh());
     assertEquals(90.0, out.getRangeLow());
   }
+
+  @Test
+  void rangeStartingOnAWeekendKeepsTheCloseBeforeIt() {
+    // Friday Nov 6 and Monday Nov 9, 2026. One day back from Monday is Sunday, so the range
+    // starts from Friday's close.
+    data.points =
+        List.of(
+            new PricePoint(LocalDate.of(2026, 11, 6), 100, 100, 100, 100, 100),
+            new PricePoint(LocalDate.of(2026, 11, 9), 110, 110, 110, 110, 100));
+
+    interactor.execute(new SearchStockInputData("IBM", Period.ofDays(1)));
+
+    final SearchStockOutputData out = presenter.success;
+    assertEquals(List.of(LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 9)), out.getDates());
+    assertTrue(out.hasRangeStats());
+    assertEquals(10.0, out.getRangeChangePercent(), 1e-9);
+  }
 }

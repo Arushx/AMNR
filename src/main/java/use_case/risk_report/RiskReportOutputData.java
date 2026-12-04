@@ -1,6 +1,7 @@
 package use_case.risk_report;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * The risk report as plain data (no entities), so the presenter doesn't depend on the entity
@@ -28,6 +29,9 @@ public class RiskReportOutputData {
   private final double worstDayPercent;
   private final LocalDate worstDayDate;
   private final double valueAtRisk95Percent;
+  private final List<LocalDate> dates;
+  private final List<Double> closes;
+  private final List<Double> drawdowns;
 
   private RiskReportOutputData(Builder b) {
     this.symbol = b.symbol;
@@ -50,6 +54,9 @@ public class RiskReportOutputData {
     this.worstDayPercent = b.worstDayPercent;
     this.worstDayDate = b.worstDayDate;
     this.valueAtRisk95Percent = b.valueAtRisk95Percent;
+    this.dates = List.copyOf(b.dates);
+    this.closes = List.copyOf(b.closes);
+    this.drawdowns = List.copyOf(b.drawdowns);
   }
 
   /**
@@ -171,6 +178,33 @@ public class RiskReportOutputData {
     return valueAtRisk95Percent;
   }
 
+  /**
+   * Returns every trading day of the period, oldest first, for the charts.
+   *
+   * @return one date per day; empty if not set
+   */
+  public List<LocalDate> getDates() {
+    return dates;
+  }
+
+  /**
+   * Returns each day's close, matching {@link #getDates()}.
+   *
+   * @return one close per day
+   */
+  public List<Double> getCloses() {
+    return closes;
+  }
+
+  /**
+   * Returns how far each day closed below the highest close so far, matching {@link #getDates()}.
+   *
+   * @return positive percentages, 0 at a new high
+   */
+  public List<Double> getDrawdowns() {
+    return drawdowns;
+  }
+
   /** Sets the fields one by one, since there are too many for a readable constructor. */
   public static final class Builder {
     private String symbol;
@@ -193,6 +227,9 @@ public class RiskReportOutputData {
     private double worstDayPercent;
     private LocalDate worstDayDate;
     private double valueAtRisk95Percent;
+    private List<LocalDate> dates = List.of();
+    private List<Double> closes = List.of();
+    private List<Double> drawdowns = List.of();
 
     private Builder() {}
 
@@ -295,6 +332,21 @@ public class RiskReportOutputData {
       this.bestDayDate = bestDate;
       this.worstDayPercent = worstPercent;
       this.worstDayDate = worstDate;
+      return this;
+    }
+
+    /**
+     * Sets the daily series for the charts.
+     *
+     * @param dates every trading day, oldest first
+     * @param closes each day's close
+     * @param drawdowns how far each day closed below the highest close so far, in percent
+     * @return this builder
+     */
+    public Builder series(List<LocalDate> dates, List<Double> closes, List<Double> drawdowns) {
+      this.dates = dates;
+      this.closes = closes;
+      this.drawdowns = drawdowns;
       return this;
     }
 

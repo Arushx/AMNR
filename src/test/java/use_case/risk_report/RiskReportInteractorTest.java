@@ -80,6 +80,9 @@ class RiskReportInteractorTest {
     assertEquals(-10.0, out.getWorstDayPercent(), TOLERANCE);
     assertEquals(DAY0.plusDays(2), out.getWorstDayDate());
     assertEquals(-10.0, out.getValueAtRisk95Percent(), TOLERANCE);
+    assertEquals(21, out.getDates().size());
+    assertEquals(21, out.getCloses().size());
+    assertEquals(10.0, out.getDrawdowns().get(2), TOLERANCE);
     assertNull(presenter.failure);
   }
 

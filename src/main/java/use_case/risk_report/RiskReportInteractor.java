@@ -92,6 +92,7 @@ public class RiskReportInteractor implements RiskReportInputBoundary {
             m.getBestDay().getPercent(), m.getBestDay().getDate(),
             m.getWorstDay().getPercent(), m.getWorstDay().getDate())
         .valueAtRisk95(m.getValueAtRisk95Percent())
+        .series(m.getDates(), m.getCloses(), m.getDrawdownSeries())
         .build();
   }
 }

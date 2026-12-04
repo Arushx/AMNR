@@ -16,6 +16,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -39,8 +40,6 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
   /** A single space: an empty JLabel collapses to zero height, so this keeps rows in place. */
   private static final String BLANK = " ";
-  /** How wide the strategy description may get before it wraps. */
-  private static final int DESCRIPTION_WIDTH = 760;
 
   // The Clean Architecture pieces this view talks to: it calls a controller when the user acts and
   // reads everything it shows from the view model.
@@ -50,7 +49,7 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
   // Strategy picker: one pill per strategy, and the chosen strategy's description below it.
   private final List<TuiButton> strategyButtons = new ArrayList<>();
-  private final JLabel descriptionLabel = Theme.label(BLANK, 13f, false, Theme.MUTED);
+  private final JTextArea descriptionText = Theme.paragraph(BLANK, 13f, Theme.MUTED);
 
   // Input form: one ticker field per stock the strategy needs (each with a red hint line under it
   // for "unknown symbol"), rebuilt when the strategy changes; then Run and a status line.
@@ -138,7 +137,7 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
     final JPanel top = new JPanel(new BorderLayout(0, 8));
     top.setOpaque(false);
     top.add(TuiPanel.row(0, toggle), BorderLayout.NORTH);
-    top.add(descriptionLabel, BorderLayout.CENTER);
+    top.add(descriptionText, BorderLayout.CENTER);
     body.add(top, BorderLayout.NORTH);
 
     // Controls without a caption get a blank one, so they line up with the ticker fields.
@@ -260,9 +259,7 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
       strategyButtons.get(i).setActive(
           StrategiesViewModel.STRATEGY_IDS.get(i).equals(viewModel.getSelectedStrategyId()));
     }
-    descriptionLabel.setText(
-        "<html><body style='width: " + DESCRIPTION_WIDTH + "px'>"
-            + orBlank(viewModel.getStrategyDescription()) + "</body></html>");
+    descriptionText.setText(orBlank(viewModel.getStrategyDescription()));
     if (!viewModel.getStockLabels().equals(shownStockLabels)) {
       rebuildTickerFields(viewModel.getStockLabels());
     }

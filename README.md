@@ -39,7 +39,7 @@ Compare historical data for two stocks and calculate correlations between the st
 ### Use Case 4
 Tell the user of popular news events that occurred at the moment a specific stock peaked or dipped.
 ### Use Case 5
-View past strategies and view strategy performance.
+Test trading strategies on stocks of your choosing.
 ### Use Case 6
 User alert for stock price 
 ### Use Case 7

@@ -9,7 +9,11 @@ import use_case.risk_report.RiskReportOutputBoundary;
 import use_case.risk_report.RiskReportOutputData;
 
 /**
+ * Turns the risk report output data into text and chart data for the Risk tab.
  *
+ * <p>Each tile gets a value ("-18.6%") and a detail line ("Aug 14 high to Sep 9"). Percentages get
+ * one decimal and an explicit sign for returns ("+2.3%", "-4.1%"); dates look like "Mar 3, 2026",
+ * and chart dates like "20 NOV 2026", as on the other tabs.
  */
 public class RiskReportPresenter implements RiskReportOutputBoundary {
 
@@ -33,11 +37,58 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
 
   @Override
   public void prepareSuccessView(RiskReportOutputData out) {
+    final String title = describe(out.getSymbol(), out.getCompanyName());
+    viewModel.setTitleText(title);
+    viewModel.setStatusText("Showing " + title + " from the Watchlist tab");
+    viewModel.setLevelKey(out.getVolatilityLevel());
+    viewModel.setLevelText(levelText(out.getVolatilityLevel()));
+    viewModel.setVolatilityText(percent(out.getAnnualizedVolatilityPercent()) + " a year");
     viewModel.setPeriodText(
         SHORT_DATE.format(out.getStart()) + " to " + SHORT_DATE.format(out.getEnd()));
     viewModel.setPeriodDetail(
         date(out.getStart()) + " to " + date(out.getEnd()) + " ("
             + count(out.getTradingDays(), "trading day") + ")");
+
+    if (out.getMaxDrawdownPeakDate() == null) {
+      viewModel.setMaxDrawdownText("0.0%");
+      viewModel.setMaxDrawdownDetail("never closed below an earlier high");
+    } else {
+      viewModel.setMaxDrawdownText(signedPercent(-out.getMaxDrawdownPercent()));
+      viewModel.setMaxDrawdownDetail(
+          SHORT_DATE.format(out.getMaxDrawdownPeakDate()) + " high to "
+              + SHORT_DATE.format(out.getMaxDrawdownTroughDate()));
+    }
+    if (out.getCurrentDrawdownPercent() <= 0) {
+      viewModel.setCurrentDrawdownText("0.0%");
+      viewModel.setCurrentDrawdownDetail("at its high (" + SHORT_DATE.format(out.getHighDate())
+          + ")");
+    } else {
+      viewModel.setCurrentDrawdownText(signedPercent(-out.getCurrentDrawdownPercent()));
+      viewModel.setCurrentDrawdownDetail(
+          "below the " + SHORT_DATE.format(out.getHighDate()) + " high");
+    }
+    viewModel.setDaysUnderwaterText(String.valueOf(out.getDaysUnderwater()));
+    viewModel.setDaysUnderwaterDetail(
+        "of " + out.getTradingDays() + " closed below an earlier high");
+    viewModel.setValueAtRiskText(signedPercent(out.getValueAtRisk95Percent()));
+    viewModel.setValueAtRiskDetail(valueAtRiskDetail(out.getValueAtRisk95Percent()));
+    viewModel.setBestDayText(signedPercent(out.getBestDayPercent()));
+    viewModel.setBestDayDetail(date(out.getBestDayDate()));
+    viewModel.setWorstDayText(signedPercent(out.getWorstDayPercent()));
+    viewModel.setWorstDayDetail(date(out.getWorstDayDate()));
+    viewModel.setUpStreakText(count(out.getLongestUpStreak(), "day"));
+    viewModel.setDownStreakText(count(out.getLongestDownStreak(), "day"));
+    viewModel.setStreakDetail("in a row");
+
+    final List<String> labels = new ArrayList<>();
+    for (LocalDate day : out.getDates()) {
+      labels.add(CHART_DATE.format(day).toUpperCase(Locale.US));
+    }
+    final List<Double> drawdowns = new ArrayList<>();
+    for (double drawdown : out.getDrawdowns()) {
+      drawdowns.add(drawdown == 0 ? 0.0 : -drawdown);
+    }
+    viewModel.setCharts(labels, List.copyOf(out.getCloses()), drawdowns);
     viewModel.setError(null);
     viewModel.firePropertyChanged();
   }
@@ -49,9 +100,32 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
     viewModel.firePropertyChanged();
   }
 
+  /** Puts every tile back to "—" so an old report isn't mistaken for the answer. */
   private void clearResult() {
     final String none = RiskReportViewModel.NO_VALUE;
     viewModel.setTitleText("");
+    viewModel.setStatusText("");
+    viewModel.setLevelKey("");
+    viewModel.setLevelText(none);
+    viewModel.setVolatilityText(none);
+    viewModel.setPeriodText(none);
+    viewModel.setPeriodDetail("");
+    viewModel.setMaxDrawdownText(none);
+    viewModel.setMaxDrawdownDetail("");
+    viewModel.setCurrentDrawdownText(none);
+    viewModel.setCurrentDrawdownDetail("");
+    viewModel.setDaysUnderwaterText(none);
+    viewModel.setDaysUnderwaterDetail("");
+    viewModel.setValueAtRiskText(none);
+    viewModel.setValueAtRiskDetail("");
+    viewModel.setBestDayText(none);
+    viewModel.setBestDayDetail("");
+    viewModel.setWorstDayText(none);
+    viewModel.setWorstDayDetail("");
+    viewModel.setUpStreakText(none);
+    viewModel.setDownStreakText(none);
+    viewModel.setStreakDetail("");
+    viewModel.setCharts(List.of(), List.of(), List.of());
   }
 
   /** "LOW" becomes "Low volatility", and so on. */
@@ -68,28 +142,12 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
     }
   }
 
-  /** E.g. "-10.0% (from the Mar 3, 2026 high to Mar 4, 2026)", or "None" without a drawdown. */
-  private static String maxDrawdownText(RiskReportOutputData out) {
-    if (out.getMaxDrawdownPeakDate() == null) {
-      return "None: it never closed below an earlier high";
-    }
-    return signedPercent(-out.getMaxDrawdownPercent()) + " (from the "
-        + date(out.getMaxDrawdownPeakDate()) + " high to " + date(out.getMaxDrawdownTroughDate())
-        + ")";
-  }
-
-  /** E.g. "-5.0% below the Mar 3, 2026 high", or "At its high (Mar 30, 2026)". */
-  private static String currentDrawdownText(RiskReportOutputData out) {
-    if (out.getCurrentDrawdownPercent() <= 0) {
-      return "At its high (" + date(out.getHighDate()) + ")";
-    }
-    return signedPercent(-out.getCurrentDrawdownPercent()) + " below the "
-        + date(out.getHighDate()) + " high";
-  }
-
   /** Puts the 5th-percentile daily return into words. */
+  static String valueAtRiskDetail(double percent) {
     if (percent < 0) {
+      return "on 95% of days it fell less than " + percent(-percent);
     }
+    return "it fell on fewer than 5% of days";
   }
 
   /** Formats one stock as "KO (Coca-Cola Co)", or just "KO" if the name is unknown. */

@@ -5,7 +5,13 @@ import java.beans.PropertyChangeSupport;
 import java.util.List;
 
 /**
+ * Stores everything the Risk tab displays.
  *
+ * <p>The fixed texts (tile titles, chart titles, status lines) are the constants below; the
+ * results are written by the presenter, which then calls {@link #firePropertyChanged()}. The view
+ * registers with {@link #addPropertyChangeListener} and redraws from the getters. It does no
+ * formatting of its own. Each tile has a value (the big text) and a detail (the line under it);
+ * both are {@link #NO_VALUE} / "" when there is no report.
  */
 public class RiskReportViewModel {
 
@@ -45,10 +51,36 @@ public class RiskReportViewModel {
   private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
   private String titleText = "";
+  private String statusText = "";
+  private String levelKey = "";
+  private String levelText = NO_VALUE;
+  private String volatilityText = NO_VALUE;
+  private String periodText = NO_VALUE;
+  private String periodDetail = "";
+  private String maxDrawdownText = NO_VALUE;
+  private String maxDrawdownDetail = "";
+  private String currentDrawdownText = NO_VALUE;
+  private String currentDrawdownDetail = "";
+  private String daysUnderwaterText = NO_VALUE;
+  private String daysUnderwaterDetail = "";
+  private String valueAtRiskText = NO_VALUE;
+  private String valueAtRiskDetail = "";
+  private String bestDayText = NO_VALUE;
+  private String bestDayDetail = "";
+  private String worstDayText = NO_VALUE;
+  private String worstDayDetail = "";
+  private String upStreakText = NO_VALUE;
+  private String downStreakText = NO_VALUE;
+  private String streakDetail = "";
+  private List<String> chartDateLabels = List.of();
+  private List<Double> closes = List.of();
+  private List<Double> drawdowns = List.of();
   private String error;
 
   /**
+   * Returns the stock, e.g. "ACME (Acme Corp)".
    *
+   * @return the text, or "" when there is no report
    */
   public String getTitleText() {
     return titleText;
@@ -59,14 +91,22 @@ public class RiskReportViewModel {
   }
 
   /**
+   * Returns the line under the tab's top, e.g. "Showing ACME (Acme Corp) from the Watchlist tab".
    *
+   * @return the text, or "" when there is no report
    */
+  public String getStatusText() {
+    return statusText;
   }
 
+  public void setStatusText(String statusText) {
+    this.statusText = statusText;
   }
 
   /**
+   * Returns the volatility level as a key the view can pick a colour from.
    *
+   * @return "LOW", "MODERATE", "HIGH", or "" when there is no report
    */
   public String getLevelKey() {
     return levelKey;
@@ -148,12 +188,28 @@ public class RiskReportViewModel {
     this.daysUnderwaterText = daysUnderwaterText;
   }
 
+  public String getDaysUnderwaterDetail() {
+    return daysUnderwaterDetail;
   }
 
+  public void setDaysUnderwaterDetail(String daysUnderwaterDetail) {
+    this.daysUnderwaterDetail = daysUnderwaterDetail;
   }
 
+  public String getValueAtRiskText() {
+    return valueAtRiskText;
   }
 
+  public void setValueAtRiskText(String valueAtRiskText) {
+    this.valueAtRiskText = valueAtRiskText;
+  }
+
+  public String getValueAtRiskDetail() {
+    return valueAtRiskDetail;
+  }
+
+  public void setValueAtRiskDetail(String valueAtRiskDetail) {
+    this.valueAtRiskDetail = valueAtRiskDetail;
   }
 
   public String getBestDayText() {
@@ -180,8 +236,82 @@ public class RiskReportViewModel {
     this.worstDayText = worstDayText;
   }
 
+  public String getWorstDayDetail() {
+    return worstDayDetail;
   }
 
+  public void setWorstDayDetail(String worstDayDetail) {
+    this.worstDayDetail = worstDayDetail;
+  }
+
+  public String getUpStreakText() {
+    return upStreakText;
+  }
+
+  public void setUpStreakText(String upStreakText) {
+    this.upStreakText = upStreakText;
+  }
+
+  public String getDownStreakText() {
+    return downStreakText;
+  }
+
+  public void setDownStreakText(String downStreakText) {
+    this.downStreakText = downStreakText;
+  }
+
+  /**
+   * Returns the line under both streak tiles, "in a row" when there is a report.
+   *
+   * @return the text, or ""
+   */
+  public String getStreakDetail() {
+    return streakDetail;
+  }
+
+  public void setStreakDetail(String streakDetail) {
+    this.streakDetail = streakDetail;
+  }
+
+  /**
+   * Returns the trading days under both charts, already formatted, e.g. "20 NOV 2026".
+   *
+   * @return the labels; empty when there is no report
+   */
+  public List<String> getChartDateLabels() {
+    return chartDateLabels;
+  }
+
+  /**
+   * Returns each day's close, one per chart date.
+   *
+   * @return the values; empty when there is no report
+   */
+  public List<Double> getCloses() {
+    return closes;
+  }
+
+  /**
+   * Returns each day's drawdown as a negative percentage (or 0 at a new high), one per chart date,
+   * so the drawdown chart hangs below zero.
+   *
+   * @return the values; empty when there is no report
+   */
+  public List<Double> getDrawdowns() {
+    return drawdowns;
+  }
+
+  /**
+   * Sets both charts' data at once. Pass empty lists to clear them.
+   *
+   * @param chartDateLabels the trading days, formatted
+   * @param closes each day's close
+   * @param drawdowns each day's drawdown, negative or 0
+   */
+  public void setCharts(List<String> chartDateLabels, List<Double> closes, List<Double> drawdowns) {
+    this.chartDateLabels = chartDateLabels;
+    this.closes = closes;
+    this.drawdowns = drawdowns;
   }
 
   /**

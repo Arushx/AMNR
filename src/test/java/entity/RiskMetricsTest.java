@@ -191,4 +191,38 @@ class RiskMetricsTest {
         assertThrows(IllegalArgumentException.class, () -> RiskMetrics.of(closes(twenty)));
     assertEquals("need at least 21 trading days, got 20", e.getMessage());
   }
+
+  @Test
+  void chartSeriesHaveOneValuePerDay() {
+    RiskMetrics m = RiskMetrics.of(DIP_THEN_RALLY);
+
+    assertEquals(21, m.getDates().size());
+    assertEquals(DAY0, m.getDates().get(0));
+    assertEquals(DAY0.plusDays(20), m.getDates().get(20));
+    assertEquals(List.of(100.0, 110.0, 99.0), m.getCloses().subList(0, 3));
+    assertEquals(21, m.getDrawdownSeries().size());
+  }
+
+  @Test
+  void drawdownSeriesIsTheFallBelowTheRunningPeak() {
+    List<Double> series = RiskMetrics.of(DIP_THEN_RALLY).getDrawdownSeries();
+
+    // 100 (first day), 110 (new high), 99 and 105 and 108 (below 110), 111 (new high).
+    assertEquals(0.0, series.get(0), TOLERANCE);
+    assertEquals(0.0, series.get(1), TOLERANCE);
+    assertEquals(10.0, series.get(2), TOLERANCE);
+    assertEquals((110.0 - 105.0) / 110.0 * 100, series.get(3), TOLERANCE);
+    assertEquals((110.0 - 108.0) / 110.0 * 100, series.get(4), TOLERANCE);
+    assertEquals(0.0, series.get(5), TOLERANCE);
+    assertEquals(RiskMetrics.of(DIP_THEN_RALLY).getMaxDrawdownPercent(),
+        series.stream().mapToDouble(Double::doubleValue).max().getAsDouble(), TOLERANCE);
+  }
+
+  @Test
+  void chartSeriesCannotBeChanged() {
+    RiskMetrics m = RiskMetrics.of(DIP_THEN_RALLY);
+
+    assertThrows(UnsupportedOperationException.class, () -> m.getCloses().add(1.0));
+    assertThrows(UnsupportedOperationException.class, () -> m.getDrawdownSeries().clear());
+  }
 }

@@ -2,20 +2,23 @@ package interface_adapter.risk_report;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import use_case.risk_report.RiskReportOutputBoundary;
 import use_case.risk_report.RiskReportOutputData;
 
 /**
- * Turns the risk report output data into strings to display and updates the view model with them.
  *
- * <p>Percentages get one decimal and an explicit sign for returns ("+2.3%", "-4.1%"); dates look
- * like "Mar 3, 2026".
  */
 public class RiskReportPresenter implements RiskReportOutputBoundary {
 
   private static final DateTimeFormatter DATE =
       DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+  private static final DateTimeFormatter SHORT_DATE =
+      DateTimeFormatter.ofPattern("MMM d", Locale.US);
+  private static final DateTimeFormatter CHART_DATE =
+      DateTimeFormatter.ofPattern("dd MMM uuuu", Locale.US);
 
   private final RiskReportViewModel viewModel;
 
@@ -30,24 +33,11 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
 
   @Override
   public void prepareSuccessView(RiskReportOutputData out) {
-    viewModel.setTitleText(describe(out.getSymbol(), out.getCompanyName()));
     viewModel.setPeriodText(
+        SHORT_DATE.format(out.getStart()) + " to " + SHORT_DATE.format(out.getEnd()));
+    viewModel.setPeriodDetail(
         date(out.getStart()) + " to " + date(out.getEnd()) + " ("
             + count(out.getTradingDays(), "trading day") + ")");
-    viewModel.setLevelText(levelText(out.getVolatilityLevel()));
-    viewModel.setVolatilityText(percent(out.getAnnualizedVolatilityPercent()) + " a year");
-    viewModel.setMaxDrawdownText(maxDrawdownText(out));
-    viewModel.setCurrentDrawdownText(currentDrawdownText(out));
-    viewModel.setDaysUnderwaterText(
-        count(out.getDaysUnderwater(), "day") + " below an earlier high, out of "
-            + count(out.getTradingDays(), "trading day"));
-    viewModel.setUpStreakText(count(out.getLongestUpStreak(), "day") + " up in a row");
-    viewModel.setDownStreakText(count(out.getLongestDownStreak(), "day") + " down in a row");
-    viewModel.setBestDayText(signedPercent(out.getBestDayPercent()) + " on "
-        + date(out.getBestDayDate()));
-    viewModel.setWorstDayText(signedPercent(out.getWorstDayPercent()) + " on "
-        + date(out.getWorstDayDate()));
-    viewModel.setValueAtRiskText(valueAtRiskText(out.getValueAtRisk95Percent()));
     viewModel.setError(null);
     viewModel.firePropertyChanged();
   }
@@ -59,20 +49,9 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
     viewModel.firePropertyChanged();
   }
 
-  /** Clears the previous report so it isn't mistaken for the answer to a request that failed. */
   private void clearResult() {
+    final String none = RiskReportViewModel.NO_VALUE;
     viewModel.setTitleText("");
-    viewModel.setPeriodText("");
-    viewModel.setLevelText("");
-    viewModel.setVolatilityText("");
-    viewModel.setMaxDrawdownText("");
-    viewModel.setCurrentDrawdownText("");
-    viewModel.setDaysUnderwaterText("");
-    viewModel.setUpStreakText("");
-    viewModel.setDownStreakText("");
-    viewModel.setBestDayText("");
-    viewModel.setWorstDayText("");
-    viewModel.setValueAtRiskText("");
   }
 
   /** "LOW" becomes "Low volatility", and so on. */
@@ -109,12 +88,8 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
   }
 
   /** Puts the 5th-percentile daily return into words. */
-  static String valueAtRiskText(double percent) {
     if (percent < 0) {
-      return signedPercent(percent) + ": on 95% of days it fell less than "
-          + percent(-percent);
     }
-    return signedPercent(percent) + ": it fell on fewer than 5% of days";
   }
 
   /** Formats one stock as "KO (Coca-Cola Co)", or just "KO" if the name is unknown. */

@@ -41,6 +41,9 @@ public class RiskMetrics {
   private final DailyReturn bestDay;
   private final DailyReturn worstDay;
   private final double valueAtRisk95Percent;
+  private final List<LocalDate> dates;
+  private final List<Double> closes;
+  private final List<Double> drawdownSeries;
 
   private RiskMetrics(Builder b) {
     this.symbol = b.symbol;
@@ -60,6 +63,9 @@ public class RiskMetrics {
     this.bestDay = b.bestDay;
     this.worstDay = b.worstDay;
     this.valueAtRisk95Percent = b.valueAtRisk95Percent;
+    this.dates = Collections.unmodifiableList(b.dates);
+    this.closes = Collections.unmodifiableList(b.closes);
+    this.drawdownSeries = Collections.unmodifiableList(b.drawdownSeries);
   }
 
   /**
@@ -88,6 +94,11 @@ public class RiskMetrics {
     b.bestDay = Collections.max(returns, Comparator.comparingDouble(DailyReturn::getPercent));
     b.worstDay = Collections.min(returns, Comparator.comparingDouble(DailyReturn::getPercent));
     b.valueAtRisk95Percent = valueAtRisk(returns);
+    for (PricePoint point : points) {
+      b.dates.add(point.getDate());
+      b.closes.add(point.getClose());
+    }
+    b.drawdownSeries = drawdownSeries(points);
     return new RiskMetrics(b);
   }
 
@@ -147,6 +158,24 @@ public class RiskMetrics {
     final PricePoint last = points.get(points.size() - 1);
     b.highDate = peak.getDate();
     b.currentDrawdownPercent = (peak.getClose() - last.getClose()) / peak.getClose() * 100;
+  }
+
+  /**
+   * How far each day closed below the highest close so far, in percent: 0 on a day that is at a
+   * new high (or the first day), 12.5 on a day 12.5% below the running peak. Used to chart the
+   * drawdowns; its largest value is the max drawdown.
+   *
+   * @param points the prices, oldest first
+   * @return one value per day
+   */
+  static List<Double> drawdownSeries(List<PricePoint> points) {
+    final List<Double> series = new ArrayList<>();
+    double peak = points.get(0).getClose();
+    for (PricePoint point : points) {
+      peak = Math.max(peak, point.getClose());
+      series.add((peak - point.getClose()) / peak * 100);
+    }
+    return series;
   }
 
   /** Most consecutive up days and down days; a day with no change ends both streaks. */
@@ -302,6 +331,33 @@ public class RiskMetrics {
     return valueAtRisk95Percent;
   }
 
+  /**
+   * Returns every trading day of the period, oldest first, for charts.
+   *
+   * @return an unmodifiable list, one per day
+   */
+  public List<LocalDate> getDates() {
+    return dates;
+  }
+
+  /**
+   * Returns each day's close, matching {@link #getDates()}.
+   *
+   * @return an unmodifiable list, one per day
+   */
+  public List<Double> getCloses() {
+    return closes;
+  }
+
+  /**
+   * Returns how far each day closed below the highest close so far, matching {@link #getDates()}.
+   *
+   * @return an unmodifiable list of positive numbers (0 at a new high), one per day
+   */
+  public List<Double> getDrawdownSeries() {
+    return drawdownSeries;
+  }
+
   /** Collects the values while they are computed, so the constructor stays short. */
   private static final class Builder {
     private String symbol;
@@ -320,5 +376,8 @@ public class RiskMetrics {
     private DailyReturn bestDay;
     private DailyReturn worstDay;
     private double valueAtRisk95Percent;
+    private final List<LocalDate> dates = new ArrayList<>();
+    private final List<Double> closes = new ArrayList<>();
+    private List<Double> drawdownSeries = new ArrayList<>();
   }
 }

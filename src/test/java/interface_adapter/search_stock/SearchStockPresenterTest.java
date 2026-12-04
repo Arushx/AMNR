@@ -25,7 +25,14 @@ class SearchStockPresenterTest {
 
   private static SearchStockOutputData output(double price, double change, double percent) {
     return new SearchStockOutputData(
-        "IBM", price, change, percent, DAY, List.of(DAY), List.of(price));
+        "IBM", price, change, percent, DAY, List.of(DAY), List.of(price),
+        false, 0, 0, 0);
+  }
+
+  private static SearchStockOutputData withRange(double rangePercent) {
+    return new SearchStockOutputData(
+        "IBM", 247.13, 2.46, 1.0054, DAY, List.of(DAY.minusDays(1), DAY), List.of(244.67, 247.13),
+        true, rangePercent, 1247.13, 244.67);
   }
 
   @Test
@@ -38,7 +45,7 @@ class SearchStockPresenterTest {
     assertEquals("+2.46 (+1.01%)", state.getChangeText());
     assertEquals("As of Nov 13, 2026", state.getAsOfText());
     assertTrue(state.isUp());
-    assertEquals(List.of(DAY), state.getChartDates());
+    assertEquals(List.of("13 NOV 2026"), state.getChartDateLabels());
     assertEquals(List.of(247.13), state.getChartCloses());
     assertNull(state.getError());
     assertEquals(1, notifications);
@@ -96,5 +103,42 @@ class SearchStockPresenterTest {
     presenter.prepareSuccessView(output(247.13, 2.46, 1.0054));
 
     assertTrue(viewModel.getState().getMatchLabels().isEmpty());
+  }
+
+  @Test
+  void rangeStatsAreFormattedForDisplay() {
+    presenter.prepareSuccessView(withRange(1.0054));
+
+    SearchStockState state = viewModel.getState();
+    assertEquals("+1.01%", state.getRangeChangeText());
+    assertEquals("$1,247.13", state.getHighText());
+    assertEquals("$244.67", state.getLowText());
+    assertTrue(state.isRangeUp());
+  }
+
+  @Test
+  void fallingRangeIsNotUp() {
+    presenter.prepareSuccessView(withRange(-3.5));
+
+    SearchStockState state = viewModel.getState();
+    assertEquals("-3.50%", state.getRangeChangeText());
+    assertFalse(state.isRangeUp());
+  }
+
+  @Test
+  void rangeWithoutStatsShowsDashes() {
+    presenter.prepareSuccessView(output(247.13, 2.46, 1.0054));
+
+    SearchStockState state = viewModel.getState();
+    assertEquals("—", state.getRangeChangeText());
+    assertEquals("—", state.getHighText());
+    assertEquals("—", state.getLowText());
+  }
+
+  @Test
+  void rangeDatesAreFormattedForTheChart() {
+    presenter.prepareSuccessView(withRange(1.0));
+
+    assertEquals(List.of("12 NOV 2026", "13 NOV 2026"), viewModel.getState().getChartDateLabels());
   }
 }

@@ -1,0 +1,415 @@
+@startuml
+' Use Case 7: Semantic Search. Every class in the use case, with all fields, constructors and methods.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, ~ package-private, # protected. Plain arrows: --> uses, ..|> implements.
+skinparam dpi 150
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 7: Semantic Search
+
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class AppBuilder {
+    - TITLE : String = "AMNR"
+    - LISTING_FILE : Path
+    - MODEL_FOLDER : Path
+    - VECTOR_FILE : Path
+    - cardLayout : CardLayout
+    - cardPanel : JPanel
+    - searchStockViewModel : SearchStockViewModel
+    - searchStockController : SearchStockController
+    - semanticSearchViewModel : SemanticSearchViewModel
+    - semanticSearchController : SemanticSearchController
+    - stockRanker : StockRanker
+    - pairAnalysisViewModel : PairAnalysisViewModel
+    - pairAnalysisController : PairAnalysisController
+    + addSearchStockUseCase() : AppBuilder
+    + addSemanticSearchUseCase() : AppBuilder
+    - stockRanker() : StockRanker
+    + addPairAnalysisUseCase() : AppBuilder
+    + addPairAnalysisView() : AppBuilder
+    + build() : JFrame
+  }
+}
+
+package "Interface Adapters" as IA #lightgreen {
+  class SemanticSearchController {
+    - interactor : SemanticSearchInputBoundary
+    + SemanticSearchController(interactor : SemanticSearchInputBoundary)
+    + execute(query : String) : void
+  }
+  class SemanticSearchPresenter {
+    - SEPARATOR : String = " · "
+    - viewModel : SemanticSearchViewModel
+    + SemanticSearchPresenter(viewModel : SemanticSearchViewModel)
+    + prepareSuccessView(outputData : SemanticSearchOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    - summary(outputData : SemanticSearchOutputData) : String
+  }
+  class SemanticSearchViewModel {
+    + VIEW_NAME : String = "semantic search"
+    - listeners : List<SemanticSearchViewModelListener>
+    - state : SemanticSearchState
+    + getState() : SemanticSearchState
+    + setState(state : SemanticSearchState) : void
+    + addListener(listener : SemanticSearchViewModelListener) : void
+    + notifyStateChanged() : void
+  }
+  interface SemanticSearchViewModelListener {
+    + stateChanged() : void
+  }
+  class SemanticSearchState {
+    - summary : String
+    - resultLabels : List<String>
+    - resultSymbols : List<String>
+    - error : String
+    + getSummary() : String
+    + setSummary(summary : String) : void
+    + getResultLabels() : List<String>
+    + setResultLabels(resultLabels : List<String>) : void
+    + getResultSymbols() : List<String>
+    + setResultSymbols(resultSymbols : List<String>) : void
+    + getError() : String
+    + setError(error : String) : void
+  }
+}
+
+package "Application Business Rules" as ABR #pink {
+  interface SemanticSearchInputBoundary {
+    + execute(inputData : SemanticSearchInputData) : void
+  }
+  class SemanticSearchInputData {
+    - query : String
+    + SemanticSearchInputData(query : String)
+    + getQuery() : String
+  }
+  class SemanticSearchInteractor {
+    ~ MAX_RESULTS : int = 10
+    - ranker : StockRanker
+    - presenter : SemanticSearchOutputBoundary
+    + SemanticSearchInteractor(ranker : StockRanker,
+    {method}      presenter : SemanticSearchOutputBoundary)
+    + execute(inputData : SemanticSearchInputData) : void
+  }
+  interface SemanticSearchOutputBoundary {
+    + prepareSuccessView(outputData : SemanticSearchOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SemanticSearchOutputData {
+    - query : String
+    - topic : String
+    - sortOrder : SortOrder
+    - symbols : List<String>
+    - names : List<String>
+    - industries : List<String>
+    - sizes : List<String>
+    - scores : List<Double>
+    - fallbackReason : String
+    + SemanticSearchOutputData(query : String,
+    {method}      topic : String,
+    {method}      sortOrder : SortOrder,
+    {method}      symbols : List<String>,
+    {method}      names : List<String>,
+    {method}      industries : List<String>,
+    {method}      sizes : List<String>,
+    {method}      scores : List<Double>,
+    {method}      fallbackReason : String)
+    + getQuery() : String
+    + getTopic() : String
+    + getSortOrder() : SortOrder
+    + getSymbols() : List<String>
+    + getNames() : List<String>
+    + getIndustries() : List<String>
+    + getSizes() : List<String>
+    + getScores() : List<Double>
+    + getFallbackReason() : String
+  }
+  class StockRanker {
+    ~ SIZE_SORT_SCORE_GAP : double = 0.12
+    ~ MAX_SIZE_BOOST : double = 0.08
+    ~ MIN_SIZE_SORT_POOL : int = 30
+    ~ MAX_SIZE_SORT_POOL : int = 300
+    - profileDataAccess : StockProfileDataAccessInterface
+    - primaryMatcher : ProfileMatcher
+    - fallbackMatcher : ProfileMatcher
+    - parser : SearchQueryParser
+    + StockRanker(profileDataAccess : StockProfileDataAccessInterface,
+    {method}      primaryMatcher : ProfileMatcher,
+    {method}      fallbackMatcher : ProfileMatcher)
+    + rank(query : String, limit : int) : Ranking
+    ~ sizeBoost(size : MarketCapClass) : double
+    - sizeSortPool(matches : List<RankedStock>) : int
+    + findRelated(query : String, limit : int) : List<StockListing>
+    - bySize(order : SortOrder) : Comparator<RankedStock>
+  }
+  class Ranking {
+    - query : ParsedQuery
+    - stocks : List<RankedStock>
+    - fallbackReason : String
+    + Ranking(query : ParsedQuery, stocks : List<RankedStock>, fallbackReason : String)
+    + getQuery() : ParsedQuery
+    + getStocks() : List<RankedStock>
+    + usedFallback() : boolean
+    + getFallbackReason() : String
+  }
+  class RankedStock {
+    - profile : StockProfile
+    - score : double
+    + RankedStock(profile : StockProfile, score : double)
+    + getProfile() : StockProfile
+    + getScore() : double
+  }
+  class SearchQueryParser {
+    - LARGEST_PHRASES : List<String>
+    - SMALLEST_PHRASES : List<String>
+    - FILLER_WORDS : Set<String>
+    + parse(query : String) : ParsedQuery
+  }
+  class ParsedQuery {
+    - topic : String
+    - sortOrder : SortOrder
+    + ParsedQuery(topic : String, sortOrder : SortOrder)
+    + getTopic() : String
+    + getSortOrder() : SortOrder
+  }
+  enum SortOrder {
+    RELEVANCE
+    LARGEST
+    SMALLEST
+  }
+  interface ProfileMatcher {
+    + score(topic : String, profiles : List<StockProfile>) : double[]
+  }
+  class SemanticProfileMatcher {
+    ~ CATEGORY_WEIGHT : double = 0.5
+    - CATEGORY_PREFIX : String = "category:"
+    - embedder : TextEmbeddingGateway
+    - vectorStore : ProfileVectorDataAccessInterface
+    - loadedKey : String
+    - vectors : Map<String, float[]>
+    + SemanticProfileMatcher(embedder : TextEmbeddingGateway,
+    {method}      vectorStore : ProfileVectorDataAccessInterface)
+    + score(topic : String, profiles : List<StockProfile>) : double[]
+    - categoryScore(query : float[],
+    {method}      category : String,
+    {method}      vectors : Map<String, float[]>,
+    {method}      cache : Map<String, Double>) : double
+    - vectorsFor(profiles : List<StockProfile>) : Map<String, float[]>
+    - keyFor(profiles : List<StockProfile>) : String
+    - dot(a : float[], b : float[]) : double
+  }
+  class KeywordProfileMatcher {
+    - INDUSTRY_POINTS : int = 3
+    - SECTOR_OR_NAME_POINTS : int = 2
+    - DESCRIPTION_POINTS : int = 1
+    + score(topic : String, profiles : List<StockProfile>) : double[]
+    - points(word : Pattern, field : String, points : int) : int
+  }
+  class ProfileText {
+    - ProfileText()
+    ~ of(profile : StockProfile) : String
+  }
+  interface TextEmbeddingGateway {
+    + embed(text : String) : float[]
+    + modelName() : String
+  }
+  class EmbeddingUnavailableException <<extends Exception>> {
+    + EmbeddingUnavailableException(message : String)
+    + EmbeddingUnavailableException(message : String, cause : Throwable)
+  }
+  interface ProfileVectorDataAccessInterface {
+    + loadVectors(key : String) : Map<String, float[]>
+    + saveVectors(key : String, vectors : Map<String, float[]>) : void
+  }
+  interface StockProfileDataAccessInterface {
+    + getProfiles() : List<StockProfile>
+  }
+  interface RelatedStockFinder {
+    + findRelated(query : String, limit : int) : List<StockListing>
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+  class SearchStockInteractor <<Use Case 1>>
+}
+
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class StockProfile {
+    - symbol : String
+    - name : String
+    - sector : String
+    - industry : String
+    - marketCap : MarketCapClass
+    - description : String
+    + StockProfile(symbol : String,
+    {method}      name : String,
+    {method}      sector : String,
+    {method}      industry : String,
+    {method}      marketCap : MarketCapClass,
+    {method}      description : String)
+    - clean(text : String) : String
+    + getSymbol() : String
+    + getName() : String
+    + getSector() : String
+    + getIndustry() : String
+    + getMarketCap() : MarketCapClass
+    + getDescription() : String
+    + hasDescription() : boolean
+  }
+  enum MarketCapClass {
+    MEGA
+    LARGE
+    MID
+    SMALL
+    MICRO
+    NANO
+    UNKNOWN
+    - label : String
+    - MarketCapClass(label : String)
+    + getLabel() : String
+    + fromLabel(label : String) : MarketCapClass
+  }
+  class StockListing
+}
+
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class ResourceStockProfileDataAccessObject {
+    + DEFAULT_RESOURCE : String = "/stock_profiles.csv"
+    ~ HEADER : List<String>
+    - resourcePath : String
+    - cached : List<StockProfile>
+    + ResourceStockProfileDataAccessObject(resourcePath : String)
+    + getProfiles() : List<StockProfile>
+    - readResource() : String
+    ~ parse(csv : String) : List<StockProfile>
+    - toProfile(fields : List<String>) : StockProfile
+  }
+  class CsvLineParser {
+    - CsvLineParser()
+    + parse(line : String) : List<String>
+  }
+  class FileProfileVectorDataAccessObject {
+    - FORMAT_VERSION : int = 1
+    - file : Path
+    + FileProfileVectorDataAccessObject(file : Path)
+    + loadVectors(key : String) : Map<String, float[]>
+    + saveVectors(key : String, vectors : Map<String, float[]>) : void
+  }
+  class OnnxTextEmbedder {
+    ~ MAX_TOKENS : int = 256
+    - files : MiniLmModelFiles
+    - environment : OrtEnvironment
+    - session : OrtSession
+    - tokenizer : WordPieceTokenizer
+    - unsupported : EmbeddingUnavailableException
+    + OnnxTextEmbedder(files : MiniLmModelFiles)
+    + modelName() : String
+    + embed(text : String) : float[]
+    - loadIfNeeded() : void
+    ~ meanPool(tokenVectors : float[][]) : float[]
+    ~ normalise(vector : float[]) : float[]
+  }
+  class WordPieceTokenizer {
+    ~ CLS : String = "[CLS]"
+    ~ SEP : String = "[SEP]"
+    ~ UNK : String = "[UNK]"
+    - MAX_WORD_CHARS : int = 100
+    - vocab : Map<String, Integer>
+    + WordPieceTokenizer(vocab : Map<String, Integer>)
+    + fromVocabFile(file : Path) : WordPieceTokenizer
+    + encode(text : String, maxTokens : int) : long[]
+    + tokenize(text : String) : List<String>
+    - splitWords(text : String) : List<String>
+    - isPunctuation(c : char) : boolean
+    - wordPieces(word : String) : List<String>
+  }
+  class MiniLmModelFiles {
+    - BASE_URL : String
+    ~ MODEL_FILE : String = "model_qint8.onnx"
+    ~ VOCAB_FILE : String = "vocab.txt"
+    - MODEL_URL : String
+    - VOCAB_URL : String
+    ~ MODEL_SHA256 : String
+    ~ VOCAB_SHA256 : String
+    - folder : Path
+    - httpClient : OkHttpClient
+    + MiniLmModelFiles(folder : Path)
+    + modelFile() : Path
+    + vocabFile() : Path
+    - ensure(name : String, url : String, sha256 : String) : Path
+    - download(url : String, target : Path) : void
+    ~ sha256Of(file : Path) : String
+  }
+}
+
+' ============================== Relationships ==============================
+AppBuilder --> SemanticSearchViewModel
+AppBuilder --> SemanticSearchController
+AppBuilder --> StockRanker
+SemanticSearchController --> SemanticSearchInputBoundary
+SemanticSearchPresenter ..|> SemanticSearchOutputBoundary
+SemanticSearchPresenter --> SemanticSearchViewModel
+SemanticSearchPresenter --> SemanticSearchOutputData
+SemanticSearchViewModel --> SemanticSearchViewModelListener
+SemanticSearchViewModel --> SemanticSearchState
+SemanticSearchInteractor ..|> SemanticSearchInputBoundary
+SemanticSearchInteractor --> StockRanker
+SemanticSearchInteractor --> SemanticSearchOutputBoundary
+SemanticSearchInteractor --> SemanticSearchInputData
+SemanticSearchOutputData --> SortOrder
+StockRanker ..|> RelatedStockFinder
+StockRanker --> StockProfileDataAccessInterface
+StockRanker --> ProfileMatcher
+StockRanker --> SearchQueryParser
+StockRanker --> Ranking
+StockRanker --> MarketCapClass
+StockRanker --> RankedStock
+StockRanker --> StockListing
+StockRanker --> SortOrder
+Ranking --> ParsedQuery
+Ranking --> RankedStock
+RankedStock --> StockProfile
+SearchQueryParser --> ParsedQuery
+ParsedQuery --> SortOrder
+SemanticProfileMatcher ..|> ProfileMatcher
+SemanticProfileMatcher --> TextEmbeddingGateway
+SemanticProfileMatcher --> ProfileVectorDataAccessInterface
+SemanticProfileMatcher --> StockProfile
+KeywordProfileMatcher ..|> ProfileMatcher
+KeywordProfileMatcher --> StockProfile
+ProfileText --> StockProfile
+StockProfile --> MarketCapClass
+ResourceStockProfileDataAccessObject ..|> StockProfileDataAccessInterface
+ResourceStockProfileDataAccessObject --> StockProfile
+FileProfileVectorDataAccessObject ..|> ProfileVectorDataAccessInterface
+OnnxTextEmbedder ..|> TextEmbeddingGateway
+OnnxTextEmbedder --> MiniLmModelFiles
+OnnxTextEmbedder --> WordPieceTokenizer
+OnnxTextEmbedder --> EmbeddingUnavailableException
+SemanticSearchController --> SemanticSearchInputData
+SemanticSearchInteractor --> SemanticSearchOutputData
+SemanticSearchInteractor --> Ranking
+SemanticProfileMatcher --> ProfileText
+ResourceStockProfileDataAccessObject --> CsvLineParser
+SearchStockInteractor --> RelatedStockFinder
+
+@enduml

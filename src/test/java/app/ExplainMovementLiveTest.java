@@ -24,13 +24,14 @@ import use_case.explain_movement.LexiconSentimentClassifier;
 
 /**
  * Runs Use Case 5 end to end against the real APIs and prints the result. Not a normal unit test:
- * it runs only when both API keys are set, and uses 1 Alpha Vantage request plus 1-2 Finnhub
- * requests.
+ * it runs only when asked for with RUN_LIVE_TESTS=true and both API keys are set, and uses 1 Alpha
+ * Vantage request plus 1-2 Finnhub requests.
  *
  * <p>Optional environment variables: {@code LIVE_SYMBOL} (default NVDA), {@code LIVE_COMPANY}
  * (default NVIDIA Corporation) and {@code LIVE_DAYS} (default 30, how many days back from
  * yesterday).
  */
+@EnabledIfEnvironmentVariable(named = "RUN_LIVE_TESTS", matches = "true")
 @EnabledIfEnvironmentVariable(named = "ALPHA_VANTAGE_API_KEY", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "FINNHUB_API_KEY", matches = ".+")
 class ExplainMovementLiveTest {

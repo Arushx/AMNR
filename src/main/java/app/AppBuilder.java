@@ -7,6 +7,9 @@ import data_access.FileStockListingDataAccessObject;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
+import interface_adapter.risk_report.RiskReportController;
+import interface_adapter.risk_report.RiskReportPresenter;
+import interface_adapter.risk_report.RiskReportViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
@@ -24,9 +27,12 @@ import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
+import use_case.risk_report.RiskReportInputBoundary;
+import use_case.risk_report.RiskReportInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
 import view.PairAnalysisView;
+import view.RiskReportView;
 import view.StrategiesView;
 import view.WatchlistView;
 import view.tui.Shortcuts;
@@ -54,6 +60,9 @@ public class AppBuilder {
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
+
+  private final RiskReportViewModel riskReportViewModel = new RiskReportViewModel();
+  private RiskReportController riskReportController;
 
   private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
@@ -142,6 +151,49 @@ public class AppBuilder {
     }
     pairAnalysisView = new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
     addTab(pairAnalysisView.getViewName(), "Research", pairAnalysisView);
+    return this;
+  }
+
+  /**
+   * Builds the Risk Report engine (Use Case 8): data access, presenter, interactor and controller.
+   *
+   * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
+   * The ticker is checked against the stock list in {@code data/listing_status.csv} before any
+   * prices are requested.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalArgumentException if the API key environment variable is not set
+   */
+  public AppBuilder addRiskReportUseCase() {
+    final AlphaVantageClient client =
+        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
+    final AlphaVantageParser parser = new AlphaVantageParser();
+    final AlphaVantageStockDataAccessObject stockDataAccess =
+        new AlphaVantageStockDataAccessObject(client, parser);
+    final FileStockListingDataAccessObject listingDataAccess =
+        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+
+    final RiskReportPresenter presenter = new RiskReportPresenter(riskReportViewModel);
+    final RiskReportInputBoundary interactor =
+        new RiskReportInteractor(listingDataAccess, stockDataAccess, presenter);
+    riskReportController = new RiskReportController(interactor);
+    return this;
+  }
+
+  /**
+   * Adds the Risk tab (Use Case 8). It shows the risk report of the stock on the Watchlist tab,
+   * so call {@link #addRiskReportUseCase()} first.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalStateException if the use case has not been added yet
+   */
+  public AppBuilder addRiskTab() {
+    if (riskReportController == null) {
+      throw new IllegalStateException("call addRiskReportUseCase() before addRiskTab()");
+    }
+    final RiskReportView riskReportView =
+        new RiskReportView(riskReportController, riskReportViewModel, searchStockViewModel);
+    addTab(riskReportView.getViewName(), RiskReportViewModel.TAB_TITLE, riskReportView);
     return this;
   }
 

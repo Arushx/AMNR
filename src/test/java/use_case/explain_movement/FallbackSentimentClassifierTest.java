@@ -45,4 +45,35 @@ class FallbackSentimentClassifierTest {
 
     assertThrows(SentimentUnavailableException.class, () -> classifier.classify(ONE));
   }
+
+  @Test
+  void remembersWhichNamedClassifierWasUsed() throws SentimentUnavailableException {
+    FallbackSentimentClassifier working =
+        new FallbackSentimentClassifier(
+            always(Sentiment.POSITIVE), "FinBERT",
+            always(Sentiment.NEGATIVE), "Loughran-McDonald Master Dictionary");
+    assertEquals("", working.getLastSource());
+    working.classify(ONE);
+    assertEquals("FinBERT", working.getLastSource());
+
+    FallbackSentimentClassifier fallingBack =
+        new FallbackSentimentClassifier(
+            FAILING, "FinBERT", always(Sentiment.NEGATIVE),
+            "Loughran-McDonald Master Dictionary");
+    fallingBack.classify(ONE);
+    assertEquals("Loughran-McDonald Master Dictionary", fallingBack.getLastSource());
+
+    fallingBack.clearLastSource();
+    assertEquals("", fallingBack.getLastSource());
+  }
+
+  @Test
+  void unnamedClassifiersReportNothing() throws SentimentUnavailableException {
+    FallbackSentimentClassifier classifier =
+        new FallbackSentimentClassifier(always(Sentiment.POSITIVE), always(Sentiment.NEGATIVE));
+
+    classifier.classify(ONE);
+
+    assertEquals("", classifier.getLastSource());
+  }
 }

@@ -3,8 +3,10 @@ package interface_adapter.pairanalysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.beans.PropertyChangeEvent;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +29,9 @@ class PairAnalysisPresenterTest {
   }
 
   private static PairAnalysisOutputData koPep(double correlation) {
-    return new PairAnalysisOutputData("KO", "Coca-Cola Co", "PEP", "PepsiCo Inc", correlation, 99);
+    return new PairAnalysisOutputData(
+        "KO", "Coca-Cola Co", "PEP", "PepsiCo Inc", correlation, 99,
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
   }
 
   @Test
@@ -57,7 +61,10 @@ class PairAnalysisPresenterTest {
 
   @Test
   void missingNameShowsTickerOnly() {
-    presenter.prepareSuccessView(new PairAnalysisOutputData("KO", "", "PEP", "PepsiCo Inc", 0.5, 9));
+    presenter.prepareSuccessView(
+        new PairAnalysisOutputData(
+            "KO", "", "PEP", "PepsiCo Inc", 0.5, 9,
+            List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
     assertEquals("KO & PEP (PepsiCo Inc)", viewModel.getPairText());
   }
@@ -117,5 +124,69 @@ class PairAnalysisPresenterTest {
     presenter.prepareFailView("Enter two ticker symbols.");
 
     assertEquals(2, events.size());
+  }
+
+  private static PairAnalysisOutputData koPepWithCharts() {
+    return new PairAnalysisOutputData(
+        "KO",
+        "Coca-Cola Co",
+        "PEP",
+        "PepsiCo Inc",
+        0.9,
+        1,
+        List.of(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 3)),
+        List.of(100.0, 110.0),
+        List.of(100.0, 105.0),
+        List.of(-1.0, 1.0),
+        List.of(0.1),
+        List.of(0.05));
+  }
+
+  @Test
+  void successCopiesChartSeriesAndFormatsChartLabels() {
+    presenter.prepareSuccessView(koPepWithCharts());
+
+    assertEquals("━ KO", viewModel.getFirstLegendText());
+    assertEquals("┅ PEP", viewModel.getSecondLegendText());
+    assertEquals("→ KO return    ↑ PEP return", viewModel.getReturnsAxesText());
+    assertEquals(
+        List.of("02 NOV 2026", "03 NOV 2026"),
+        viewModel.getChartDateLabels());
+    assertEquals(List.of(100.0, 110.0), viewModel.getFirstNormalized());
+    assertEquals(List.of(100.0, 105.0), viewModel.getSecondNormalized());
+    assertEquals(List.of(-1.0, 1.0), viewModel.getSpreadScores());
+    assertEquals(List.of(0.1), viewModel.getFirstReturns());
+    assertEquals(List.of(0.05), viewModel.getSecondReturns());
+  }
+
+  @Test
+  void failureClearsCharts() {
+    presenter.prepareSuccessView(koPepWithCharts());
+
+    presenter.prepareFailView("Network down");
+
+    assertChartsEmpty();
+  }
+
+  @Test
+  void unknownSymbolClearsCharts() {
+    presenter.prepareSuccessView(koPepWithCharts());
+
+    presenter.prepareUnknownSymbolView(
+        new PairAnalysisUnknownSymbolOutputData("KO", "ZZZZ", false, true));
+
+    assertChartsEmpty();
+  }
+
+  private void assertChartsEmpty() {
+    assertEquals("", viewModel.getFirstLegendText());
+    assertEquals("", viewModel.getSecondLegendText());
+    assertEquals("", viewModel.getReturnsAxesText());
+    assertTrue(viewModel.getChartDateLabels().isEmpty());
+    assertTrue(viewModel.getFirstNormalized().isEmpty());
+    assertTrue(viewModel.getSecondNormalized().isEmpty());
+    assertTrue(viewModel.getSpreadScores().isEmpty());
+    assertTrue(viewModel.getFirstReturns().isEmpty());
+    assertTrue(viewModel.getSecondReturns().isEmpty());
   }
 }

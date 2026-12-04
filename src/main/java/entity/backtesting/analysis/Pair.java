@@ -2,19 +2,27 @@ package entity.backtesting.analysis;
 
 import entity.PriceHistory;
 import entity.PricePoint;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * A pair of stocks and the correlation between their daily returns.
+ * A pair of stocks: the correlation between their daily returns, plus the series used to chart
+ * the pair (prices rescaled to start at 100, the spread z-score, and the daily returns).
  *
- * <p>Returns are calculated only over trading dates shared by both price histories. Instances are
- * immutable.
+ * <p>Everything is calculated only over trading dates shared by both price histories. Instances
+ * are immutable.
  */
 public class Pair {
 
+  private static final double NORMALIZED_START = 100.0;
+  /** Three shared dates give two daily returns, the fewest a correlation can use. */
+  private static final int MIN_SHARED_DATES = 3;
+
   private final PriceHistory firstHistory;
   private final PriceHistory secondHistory;
+  private final AlignedCloses aligned;
 
   /**
    * Creates a pair of stocks.
@@ -29,6 +37,7 @@ public class Pair {
     }
     this.firstHistory = firstHistory;
     this.secondHistory = secondHistory;
+    this.aligned = align(firstHistory, secondHistory);
   }
 
   public String getFirstTicker() {
@@ -54,39 +63,110 @@ public class Pair {
    * @return the number of shared daily returns (0 if fewer than two dates are shared)
    */
   public int getSharedReturnCount() {
-    return alignedReturns().getFirst().size();
+    return getFirstReturns().size();
   }
 
   /**
    * Calculates the Pearson correlation between the two stocks' daily percentage returns.
    *
    * @return the returns correlation, between -1 and 1
-   * @throws IllegalStateException if fewer than three dates are shared or either return series is
-   *     constant
+   * @throws IllegalStateException if the two stocks share fewer than three trading dates (for
+   *     example because either one has no prices in the other's range), or either return series
+   *     is constant
    */
   public double getReturnsCorrelation() {
-    final ReturnSeries returns = alignedReturns();
-    if (returns.getFirst().size() < 2) {
+    // Only dates where both stocks have a price count, so this covers either stock lacking data.
+    if (aligned.dates.size() < MIN_SHARED_DATES) {
       throw new IllegalStateException("At least three shared trading dates are required");
     }
-    return pearsonCorrelation(returns.getFirst(), returns.getSecond());
+    return pearsonCorrelation(getFirstReturns(), getSecondReturns());
   }
 
   /**
-   * Walks both histories (each sorted oldest first) together and computes daily returns for each
-   * stock between consecutive shared dates.
+   * Returns the trading dates both stocks have a price for, oldest first.
+   *
+   * @return the shared dates
    */
-  private ReturnSeries alignedReturns() {
+  public List<LocalDate> getSharedDates() {
+    return Collections.unmodifiableList(aligned.dates);
+  }
+
+  /**
+   * Returns the first stock's closing prices on the shared dates, rescaled so the first is 100.
+   *
+   * @return one value per shared date
+   */
+  public List<Double> getFirstNormalized() {
+    return normalize(aligned.firstCloses);
+  }
+
+  /**
+   * Returns the second stock's closing prices on the shared dates, rescaled so the first is 100.
+   *
+   * @return one value per shared date
+   */
+  public List<Double> getSecondNormalized() {
+    return normalize(aligned.secondCloses);
+  }
+
+  /**
+   * Returns the spread's z-score on each shared date. The spread is the log of the first close
+   * divided by the second; its z-score is how many standard deviations it sits from its average
+   * over the whole period. A spread that never changes has a z-score of 0 on every date.
+   *
+   * @return one z-score per shared date (empty if no dates are shared)
+   */
+  public List<Double> getSpreadScores() {
+    final int n = aligned.dates.size();
+    final List<Double> spread = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      spread.add(Math.log(aligned.firstCloses.get(i) / aligned.secondCloses.get(i)));
+    }
+    if (n == 0) {
+      return Collections.emptyList();
+    }
+    final double mean = mean(spread);
+    double sumSquares = 0;
+    for (double value : spread) {
+      sumSquares += (value - mean) * (value - mean);
+    }
+    final double deviation = Math.sqrt(sumSquares / n);
+    final List<Double> scores = new ArrayList<>();
+    for (double value : spread) {
+      scores.add(deviation == 0 ? 0.0 : (value - mean) / deviation);
+    }
+    return Collections.unmodifiableList(scores);
+  }
+
+  /**
+   * Returns the first stock's daily returns between consecutive shared dates.
+   *
+   * @return one fewer value than {@link #getSharedDates()}
+   */
+  public List<Double> getFirstReturns() {
+    return returns(aligned.firstCloses);
+  }
+
+  /**
+   * Returns the second stock's daily returns between consecutive shared dates.
+   *
+   * @return one fewer value than {@link #getSharedDates()}
+   */
+  public List<Double> getSecondReturns() {
+    return returns(aligned.secondCloses);
+  }
+
+  /**
+   * Walks both histories (each sorted oldest first) together and keeps the closes on the dates
+   * both stocks share. Done once, in the constructor.
+   */
+  private static AlignedCloses align(PriceHistory firstHistory, PriceHistory secondHistory) {
     final List<PricePoint> firstPoints = firstHistory.getPoints();
     final List<PricePoint> secondPoints = secondHistory.getPoints();
-    final List<Double> firstReturns = new ArrayList<>();
-    final List<Double> secondReturns = new ArrayList<>();
+    final AlignedCloses result = new AlignedCloses();
 
     int i = 0;
     int j = 0;
-    PricePoint previousFirst = null;
-    PricePoint previousSecond = null;
-
     while (i < firstPoints.size() && j < secondPoints.size()) {
       final PricePoint first = firstPoints.get(i);
       final PricePoint second = secondPoints.get(j);
@@ -98,34 +178,37 @@ public class Pair {
         j++;
       } else {
         // Both stocks have a price on this date.
-        if (previousFirst != null) {
-          firstReturns.add(dailyReturn(previousFirst, first));
-          secondReturns.add(dailyReturn(previousSecond, second));
-        }
-        previousFirst = first;
-        previousSecond = second;
+        result.dates.add(first.getDate());
+        result.firstCloses.add(first.getClose());
+        result.secondCloses.add(second.getClose());
         i++;
         j++;
       }
     }
-    return new ReturnSeries(firstReturns, secondReturns);
+    return result;
   }
 
-  private static double dailyReturn(PricePoint previous, PricePoint current) {
-    return (current.getClose() - previous.getClose()) / previous.getClose();
+  private static List<Double> normalize(List<Double> closes) {
+    final List<Double> result = new ArrayList<>();
+    for (double close : closes) {
+      result.add(close / closes.get(0) * NORMALIZED_START);
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  private static List<Double> returns(List<Double> closes) {
+    final List<Double> result = new ArrayList<>();
+    for (int i = 1; i < closes.size(); i++) {
+      result.add((closes.get(i) - closes.get(i - 1)) / closes.get(i - 1));
+    }
+    return Collections.unmodifiableList(result);
   }
 
   /** Calculates the Pearson correlation of two equally sized series. */
   private static double pearsonCorrelation(List<Double> x, List<Double> y) {
     final int n = x.size();
-    double meanX = 0;
-    double meanY = 0;
-    for (int i = 0; i < n; i++) {
-      meanX += x.get(i);
-      meanY += y.get(i);
-    }
-    meanX /= n;
-    meanY /= n;
+    final double meanX = mean(x);
+    final double meanY = mean(y);
 
     double numerator = 0;
     double sumSquaresX = 0;
@@ -144,22 +227,18 @@ public class Pair {
     return numerator / Math.sqrt(sumSquaresX * sumSquaresY);
   }
 
-  /** The two stocks' daily returns on shared dates, index-aligned. */
-  private static final class ReturnSeries {
-    private final List<Double> first;
-    private final List<Double> second;
-
-    private ReturnSeries(List<Double> first, List<Double> second) {
-      this.first = first;
-      this.second = second;
+  private static double mean(List<Double> values) {
+    double sum = 0;
+    for (double value : values) {
+      sum += value;
     }
+    return sum / values.size();
+  }
 
-    private List<Double> getFirst() {
-      return first;
-    }
-
-    private List<Double> getSecond() {
-      return second;
-    }
+  /** The shared dates and both stocks' closes on them, index-aligned. */
+  private static final class AlignedCloses {
+    private final List<LocalDate> dates = new ArrayList<>();
+    private final List<Double> firstCloses = new ArrayList<>();
+    private final List<Double> secondCloses = new ArrayList<>();
   }
 }

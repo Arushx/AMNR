@@ -127,8 +127,16 @@ The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it
   See `src/test/resources/finbert/README.md` for where the expected answers come from.
 ---
 ## Design Diagrams
+Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
+
 ### UML Class Diagram
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_class_diagram.puml`](plantuml/use_case_7_class_diagram.puml)
+- Use Case 1 (Search Stock): [`plantuml/use_case_1_class_diagram.puml`](plantuml/use_case_1_class_diagram.puml)
+
 ### Sequence Diagrams
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_sequence_diagram.puml`](plantuml/use_case_7_sequence_diagram.puml)
+- Use Case 1 (Search Stock): [`plantuml/use_case_1_sequence_diagram.puml`](plantuml/use_case_1_sequence_diagram.puml)
+
 ---
 ## How to Run
 Requires JDK 11+ and Maven.

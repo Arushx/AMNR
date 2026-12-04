@@ -1,0 +1,103 @@
+@startuml
+' Use Case 7: Semantic Search. Main scenario: the user searches "best selling oil stocks".
+' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
+' participants are "name: Type", new objects appear with "create", every solid arrow is a real
+' method call from the code, and every dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 7: Semantic Search
+
+actor User
+participant "view: SemanticSearchView" as View
+participant "controller: SemanticSearchController" as Controller
+participant "interactor: SemanticSearchInteractor" as Interactor
+participant "ranker: StockRanker" as Ranker
+participant "parser: SearchQueryParser" as Parser
+participant "profileDataAccess: ResourceStockProfileDataAccessObject" as Profiles
+participant "primaryMatcher: SemanticProfileMatcher" as Matcher
+participant "embedder: OnnxTextEmbedder" as Embedder
+participant "vectorStore: FileProfileVectorDataAccessObject" as Vectors
+participant "presenter: SemanticSearchPresenter" as Presenter
+participant "viewModel: SemanticSearchViewModel" as ViewModel
+
+User -> View: search for "best selling oil stocks"
+View -> Controller: execute("best selling oil stocks")
+
+create participant "inputData: SemanticSearchInputData" as Input
+Controller -> Input: SemanticSearchInputData("best selling oil stocks")
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getQuery()
+Input --> Interactor: "best selling oil stocks"
+
+Interactor -> Ranker: rank("best selling oil stocks", 10)
+
+Ranker -> Parser: parse("best selling oil stocks")
+create participant "parsed: ParsedQuery" as Parsed
+Parser -> Parsed: ParsedQuery("oil", LARGEST)
+Parser --> Ranker: parsed
+
+Ranker -> Profiles: getProfiles()
+Profiles --> Ranker: profiles
+
+Ranker -> Parsed: getTopic()
+Parsed --> Ranker: "oil"
+Ranker -> Matcher: score("oil", profiles)
+Matcher -> Embedder: embed("oil")
+Embedder --> Matcher: query
+Matcher -> Matcher: vectorsFor(profiles)
+Matcher -> Vectors: loadVectors(key)
+Vectors --> Matcher: vectors
+note over Matcher
+  For each profile: dot(query, its vector) and
+  categoryScore(...) for its sector and industry;
+  score = 0.5 x profile + 0.5 x category.
+  (First run only: embed every profile and
+  saveVectors(key, vectors).)
+end note
+Matcher --> Ranker: scores
+
+Ranker -> Parsed: getSortOrder()
+Parsed --> Ranker: LARGEST
+create participant "stock: RankedStock" as Stock
+Ranker -> Stock: RankedStock(profile, score)
+note over Ranker
+  One RankedStock per profile with score > 0,
+  sorted best first; then the close matches are
+  re-sorted by size: sizeSortPool(matches) and
+  bySize(LARGEST).
+end note
+create participant "ranking: Ranking" as Ranking
+Ranker -> Ranking: Ranking(parsed, stocks, fallbackReason)
+Ranker --> Interactor: ranking
+
+Interactor -> Ranking: getStocks()
+Ranking --> Interactor: stocks
+note over Interactor
+  For each stock: getProfile(), then getSymbol(),
+  getName(), getIndustry(), getMarketCap().getLabel()
+  and getScore() fill the output lists.
+end note
+create participant "outputData: SemanticSearchOutputData" as Output
+Interactor -> Output: SemanticSearchOutputData(query, topic, sortOrder,\nsymbols, names, industries, sizes, scores, fallbackReason)
+Interactor -> Presenter: prepareSuccessView(outputData)
+
+create participant "state: SemanticSearchState" as State
+Presenter -> State: SemanticSearchState()
+Presenter -> Presenter: summary(outputData)
+note over Presenter
+  Builds labels like "XOM  Exxon Mobil Corporation
+  · Oil, Gas & Fuels · Mega Cap" and calls setSummary,
+  setResultLabels, setResultSymbols, setError(null).
+end note
+Presenter -> ViewModel: setState(state)
+Presenter -> ViewModel: notifyStateChanged()
+ViewModel -> View: stateChanged()
+View -> ViewModel: getState()
+ViewModel --> View: state
+
+View --> User: show XOM, SHEL, CVX, COP, ...
+
+@enduml

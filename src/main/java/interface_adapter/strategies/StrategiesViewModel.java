@@ -39,7 +39,10 @@ public class StrategiesViewModel {
   public static final String TOTAL_RETURN_LABEL = "Total return";
   public static final String VERSUS_BUY_AND_HOLD_LABEL = "vs buy & hold";
   public static final String TRADES_LABEL = "Trades";
+  public static final String TRADES_DETAIL = "Round trips, one share at a time";
   public static final String WIN_RATE_LABEL = "Win rate";
+  /** Shown above the result tiles before a backtest has run. */
+  public static final String NO_RESULT_TEXT = "Enter the stocks and run a backtest";
   /** Shown in a result field while there is no result. */
   public static final String NO_VALUE = "—";
 

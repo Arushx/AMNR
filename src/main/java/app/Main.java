@@ -23,6 +23,9 @@ public class Main {
                   .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
+                  .addSelectStrategyUseCase()
+                  .addBacktestUseCase()
+                  .addStrategiesTab()
                   .build();
           application.pack();
           application.setLocationRelativeTo(null);

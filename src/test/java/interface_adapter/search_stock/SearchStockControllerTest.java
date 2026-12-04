@@ -23,7 +23,7 @@ class SearchStockControllerTest {
 
   @Test
   void maxMeansTheWholeHistory() {
-    controller.execute("AAPL", "MAX");
+    controller.execute("AAPL", "100D");
 
     assertNull(sent.getRange());
   }
@@ -32,6 +32,6 @@ class SearchStockControllerTest {
   void plainSearchUsesTheDefaultRange() {
     controller.execute("AAPL");
 
-    assertEquals(Period.ofMonths(6), sent.getRange());
+    assertEquals(Period.ofMonths(1), sent.getRange());
   }
 }

@@ -82,11 +82,6 @@ public class AppBuilder {
   /** The screen holding the tab bar and tabs, shown once someone is logged in. */
   private static final String APP_SCREEN = LoggedInViewModel.VIEW_NAME;
 
-  /** Whether the Strategies tab can be opened. Off until the backtesting engine exists. */
-  private static final boolean STRATEGIES_ENABLED = false;
-  private static final String STRATEGIES_DISABLED_REASON =
-      "Coming soon: strategies and backtesting are not built yet";
-
   private final CardLayout cardLayout = new CardLayout();
   private final JPanel cardPanel = new JPanel(cardLayout);
 
@@ -341,16 +336,13 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 3, Strategies and backtesting. While {@link #STRATEGIES_ENABLED} is false the tab is
-   * greyed out and cannot be opened.
+   * Adds tab 3, Strategies and backtesting.
    *
    * @return this builder, so calls can be chained
    */
   public AppBuilder addStrategiesTab() {
     final StrategiesView strategiesView = new StrategiesView();
     addTab(StrategiesView.VIEW_NAME, "Strategies", strategiesView);
-    tabBar.setTabEnabled(
-        StrategiesView.VIEW_NAME, STRATEGIES_ENABLED, STRATEGIES_DISABLED_REASON);
     return this;
   }
 

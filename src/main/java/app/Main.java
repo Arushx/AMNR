@@ -19,7 +19,11 @@ public class Main {
           Theme.install();
           final JFrame application =
               new AppBuilder()
+                  .addAuthUseCases()
+                  .addAuthViews()
                   .addSearchStockUseCase()
+                  .addWatchlistUseCase()
+                  .addPriceAlertUseCases()
                   .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()

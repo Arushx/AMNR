@@ -75,7 +75,16 @@ A stock's daily prices, always ordered from oldest to newest.
 The latest price of a stock and how much it moved since the previous close.
 - **Fields:** `symbol`, `price`, `change`, `changePercent`, `latestTradingDay`
 
-(More entities, such as a watchlist, will be added with their use cases.)
+### User
+An account that can log in and own a watchlist. Stored in the `users` table of the local SQLite database.
+- **Fields:** `username`, `password`
+- **Rules:** neither is blank; the username has no spaces and is unique ignoring case
+
+### Watchlist
+The ticker symbols one user has saved, in the order they were added. Stored in the `watchlist` table of the local SQLite database.
+- **Fields:** `username`, `symbols` (list of ticker symbols)
+- **Methods:** `contains(symbol)`, `withSymbol(symbol)`, `withoutSymbol(symbol)` (both return a new watchlist)
+- **Rules:** symbols are stored trimmed and uppercase (1–5 letters, optionally a class letter such as `BRK.B`); no symbol appears twice
 ---
 ## API Usage
 **API Name:** Alpha Vantage (stock market data)
@@ -115,6 +124,8 @@ Requires JDK 11+ and Maven.
    To see the same warnings in IntelliJ, install CheckStyle-IDEA, add `checkstyle/google_checks.xml`, and set the version to 10.26.1.
 
 API keys go in environment variables (or a local `.env`, which is git-ignored), never in source code.
+
+The app opens on a login screen; choose *Create account* the first time. Accounts and watchlists are saved in `data/amnr.db` (created on first run, git-ignored), so each teammate has their own. Delete that file to start over.
 
 ### Package layout (Clean Architecture)
 | Package | Layer | Contains |

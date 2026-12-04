@@ -1,228 +1,383 @@
 package view;
 
+import interface_adapter.strategies.BacktestController;
+import interface_adapter.strategies.SelectStrategyController;
+import interface_adapter.strategies.StrategiesViewModel;
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import view.tui.LineChart;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.border.Border;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import view.tui.Theme;
 import view.tui.TuiButton;
 import view.tui.TuiPanel;
 
 /**
- * Tab 3: Strategies and backtesting. The user sets up a pairs-trading or moving-average
- * crossover strategy, a test period and an initial investment.
+ * Tab 3: Strategies. The user picks a strategy, enters the stock (or stocks) it needs, and runs a
+ * backtest over the last ~100 trading days to see its return next to buying and holding.
  *
- * <p>The backtesting engine does not exist yet, so Run and Save are disabled and the results
- * area shows empty states. The layout is ready for its view model.
+ * <p>Picking a strategy asks the select strategy use case which stocks it needs, and the view
+ * shows one ticker field per stock. A symbol that doesn't match any known stock gets a red outline
+ * and a hint underneath. The view only reads {@link StrategiesViewModel} and calls the two
+ * controllers; it holds no business logic.
  */
-public class StrategiesView extends JPanel {
+public class StrategiesView extends JPanel implements PropertyChangeListener {
 
-  /** The card name of this tab. */
-  public static final String VIEW_NAME = "strategies";
+  /** A single space: an empty JLabel collapses to zero height, so this keeps rows in place. */
+  private static final String BLANK = " ";
 
-  private static final String PAIRS = "pairs";
-  private static final String CROSSOVER = "ma";
-  private static final String PENDING = "The backtesting engine is not built yet";
+  // The Clean Architecture pieces this view talks to: it calls a controller when the user acts and
+  // reads everything it shows from the view model.
+  private final SelectStrategyController selectStrategyController;
+  private final BacktestController backtestController;
+  private final StrategiesViewModel viewModel;
 
-  private final JTextField nameField = Theme.textField(24);
-  private final TuiButton pairsButton = new TuiButton("PAIRS TRADING", TuiButton.Style.PILL);
-  private final TuiButton crossoverButton = new TuiButton("MA CROSSOVER", TuiButton.Style.PILL);
-  private final CardLayout paramCards = new CardLayout();
-  private final JPanel params = new JPanel(paramCards);
-  private final JTextField stockA = Theme.textField(8);
-  private final JTextField stockB = Theme.textField(8);
+  // Strategy picker: one pill per strategy, and the chosen strategy's description below it.
+  private final List<TuiButton> strategyButtons = new ArrayList<>();
+  private final JTextArea descriptionText = Theme.paragraph(BLANK, 13f, Theme.MUTED);
 
-  /** Creates the tab. */
-  public StrategiesView() {
-    super(new BorderLayout(16, 16));
+  // Input form: one ticker field per stock the strategy needs (each with a red hint line under it
+  // for "unknown symbol"), rebuilt when the strategy changes; then Run and a status line.
+  private final JPanel fieldRow = TuiPanel.row(12);
+  private final List<JTextField> tickerFields = new ArrayList<>();
+  private final List<JLabel> tickerHints = new ArrayList<>();
+  private List<String> shownStockLabels = List.of();
+  private final TuiButton runButton =
+      new TuiButton(StrategiesViewModel.RUN_BUTTON_LABEL, TuiButton.Style.PRIMARY);
+  private final JLabel statusLabel = Theme.label(BLANK, 12f, false, Theme.MUTED);
+  private final JLabel errorLabel = Theme.label(BLANK, 13f, false, Theme.DOWN);
+
+  // Results: what was backtested and over which period, then four metric tiles.
+  private final JLabel resultTitleLabel =
+      Theme.label(StrategiesViewModel.NO_RESULT_TEXT, 15f, true, Theme.TEXT);
+  private final JLabel periodLabel = Theme.label(BLANK, 12f, false, Theme.MUTED);
+  private final JLabel totalReturnLabel = metricLabel();
+  private final JLabel versusLabel = metricLabel();
+  private final JLabel buyAndHoldLabel = detailLabel();
+  private final JLabel tradesLabel = metricLabel();
+  private final JLabel winRateLabel = metricLabel();
+  private final JLabel winDetailLabel = detailLabel();
+
+  /** True while a backtest is running, so a second click or Enter doesn't start another. */
+  private boolean running;
+
+  /**
+   * Creates the view, registers it with its view model and selects the first strategy.
+   *
+   * @param selectStrategyController chooses a strategy
+   * @param backtestController runs a backtest
+   * @param viewModel the information to display
+   */
+  public StrategiesView(
+      SelectStrategyController selectStrategyController,
+      BacktestController backtestController,
+      StrategiesViewModel viewModel) {
+    super(new BorderLayout(0, 16));
+    this.selectStrategyController = selectStrategyController;
+    this.backtestController = backtestController;
+    this.viewModel = viewModel;
+    viewModel.addPropertyChangeListener(this);
+
+    // Layout, top to bottom: the strategy and stock form, then the results.
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-    add(buildSaved(), BorderLayout.WEST);
+    add(buildForm(), BorderLayout.NORTH);
+    add(buildResults(), BorderLayout.CENTER);
 
-    final JPanel main = new JPanel(new BorderLayout(0, 16));
-    main.setOpaque(false);
-    main.add(buildConfig(), BorderLayout.NORTH);
-    final JPanel results = new JPanel(new BorderLayout(0, 16));
-    results.setOpaque(false);
-    results.add(buildMetrics(), BorderLayout.NORTH);
-    results.add(buildResults(), BorderLayout.CENTER);
-    main.add(results, BorderLayout.CENTER);
-    add(main, BorderLayout.CENTER);
-
-    chooseType(PAIRS);
+    runButton.addActionListener(event -> runBacktest());
+    // Start with the first strategy chosen, so there are ticker fields to type into.
+    selectStrategyController.execute(StrategiesViewModel.STRATEGY_IDS.get(0));
   }
 
-  private JComponent buildSaved() {
-    final TuiButton newButton = new TuiButton("+ NEW", TuiButton.Style.GHOST);
-    newButton.setEnabled(false);
-    newButton.setToolTipText(PENDING);
-    final TuiPanel panel = new TuiPanel("Saved strategies", newButton);
-    panel.getContent().add(
-        TuiPanel.emptyState("Strategies you save appear here<br>with their last backtest return."),
-        BorderLayout.NORTH);
-    panel.setPreferredSize(new Dimension(300, 10));
-    return panel;
+  public String getViewName() {
+    return StrategiesViewModel.VIEW_NAME;
   }
 
-  private JComponent buildConfig() {
+  @Override
+  public void propertyChange(PropertyChangeEvent event) {
+    // The presenter may run on the background worker thread; Swing must be updated on the EDT.
+    SwingUtilities.invokeLater(this::refresh);
+  }
+
+  /** Builds the top panel: strategy pills, description, ticker fields, Run, and the error line. */
+  private JComponent buildForm() {
     final TuiPanel panel = new TuiPanel();
-    final JPanel body = new JPanel(new BorderLayout(0, 16));
+    final JPanel body = new JPanel(new BorderLayout(0, 12));
     body.setOpaque(false);
-    body.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+    body.setBorder(BorderFactory.createEmptyBorder(16, 20, 12, 20));
 
-    nameField.setText("Untitled strategy");
-    nameField.setFont(Theme.font(17f, true));
+    // The pills sit together in one outlined group; clicking one chooses that strategy. Choosing
+    // needs no network, so it runs straight away on the Swing thread.
     final JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 3));
     toggle.setBackground(Theme.BG);
     toggle.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-    pairsButton.addActionListener(event -> chooseType(PAIRS));
-    crossoverButton.addActionListener(event -> chooseType(CROSSOVER));
-    toggle.add(pairsButton);
-    toggle.add(crossoverButton);
-    final JPanel top = new JPanel(new BorderLayout(12, 0));
+    for (int i = 0; i < StrategiesViewModel.STRATEGY_IDS.size(); i++) {
+      final String strategyId = StrategiesViewModel.STRATEGY_IDS.get(i);
+      final TuiButton button =
+          new TuiButton(StrategiesViewModel.STRATEGY_BUTTON_LABELS.get(i), TuiButton.Style.PILL);
+      button.addActionListener(event -> selectStrategyController.execute(strategyId));
+      strategyButtons.add(button);
+      toggle.add(button);
+    }
+    final JPanel top = new JPanel(new BorderLayout(0, 8));
     top.setOpaque(false);
-    top.add(nameField, BorderLayout.CENTER);
-    top.add(toggle, BorderLayout.EAST);
+    top.add(TuiPanel.row(0, toggle), BorderLayout.NORTH);
+    top.add(descriptionText, BorderLayout.CENTER);
     body.add(top, BorderLayout.NORTH);
 
-    params.setOpaque(false);
-    stockA.setText("KO");
-    stockB.setText("PEP");
-    params.add(
-        TuiPanel.row(12, caption("Stock A", stockA), caption("Stock B", stockB),
-            caption("Lookback (days)", numberField("60")),
-            caption("Entry z-score", numberField("2.0")),
-            caption("Exit z-score", numberField("0.5"))),
-        PAIRS);
-    params.add(
-        TuiPanel.row(12, caption("Stock", numberField("SPY")),
-            caption("Short window (days)", numberField("50")),
-            caption("Long window (days)", numberField("200"))),
-        CROSSOVER);
-    final JPanel shared =
-        TuiPanel.row(12,
-            caption("Test period", numberField("5Y")),
-            caption("Initial investment", numberField("$10,000")));
-    final JPanel allFields = new JPanel(new BorderLayout(0, 12));
-    allFields.setOpaque(false);
-    allFields.add(params, BorderLayout.NORTH);
-    allFields.add(shared, BorderLayout.CENTER);
-    body.add(allFields, BorderLayout.CENTER);
-
-    final TuiButton save = new TuiButton("SAVE STRATEGY", TuiButton.Style.GHOST);
-    final TuiButton run = new TuiButton("▶ RUN BACKTEST", TuiButton.Style.PRIMARY);
-    for (TuiButton button : new TuiButton[] {save, run}) {
-      button.setEnabled(false);
-      button.setToolTipText(PENDING);
-    }
-    final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-    actions.setOpaque(false);
-    actions.add(Theme.label(PENDING, 12f, false, Theme.MUTED));
-    actions.add(save);
-    actions.add(run);
-    body.add(actions, BorderLayout.SOUTH);
-
+    // Controls without a caption get a blank one, so they line up with the ticker fields.
+    body.add(
+        TuiPanel.row(12, fieldRow, withCaption(" ", runButton), withCaption(" ", statusLabel)),
+        BorderLayout.CENTER);
+    body.add(errorLabel, BorderLayout.SOUTH);
     panel.getContent().add(body, BorderLayout.CENTER);
     return panel;
   }
 
-  private JComponent buildMetrics() {
-    final JPanel tiles = new JPanel(new GridLayout(1, 5, 16, 0));
-    tiles.setOpaque(false);
-    final String[][] metrics = {
-      {"Total return", "Final value"},
-      {"vs buy & hold", "Buy & hold return"},
-      {"Max drawdown", "Peak-to-trough fall"},
-      {"Trades", "Round trips"},
-      {"Win rate", "Closed trades in profit"}
-    };
-    for (String[] metric : metrics) {
-      tiles.add(
-          TuiPanel.tile(
-              metric[0], Theme.label("—", 24f, false, Theme.TEXT),
-              Theme.label(metric[1], 12f, false, Theme.MUTED)));
-    }
-    return tiles;
-  }
-
+  /** Builds the results: a title line, then tiles for return, buy and hold, trades and wins. */
   private JComponent buildResults() {
-    final TuiPanel value = new TuiPanel("Portfolio value", null);
-    final LineChart chart = new LineChart("Run a backtest to see portfolio value vs buy & hold");
-    chart.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
-    value.getContent().add(chart, BorderLayout.CENTER);
+    final JPanel heading = new JPanel(new BorderLayout(0, 4));
+    heading.setOpaque(false);
+    heading.add(resultTitleLabel, BorderLayout.NORTH);
+    heading.add(periodLabel, BorderLayout.CENTER);
 
-    final TuiPanel history = new TuiPanel("Trade history", null);
-    final DefaultTableModel model =
-        new DefaultTableModel(new Object[] {"DATE", "ACTION", "PRICE", "P/L"}, 0) {
-          @Override
-          public boolean isCellEditable(int row, int column) {
-            return false;
-          }
-        };
-    final JTable table = new JTable(model);
-    table.setRowHeight(30);
-    table.setShowVerticalLines(false);
-    table.getTableHeader().setReorderingAllowed(false);
-    final DefaultTableCellRenderer header = new DefaultTableCellRenderer();
-    header.setBackground(Theme.PANEL);
-    header.setForeground(Theme.MUTED);
-    header.setFont(Theme.tracked(Theme.font(11f, true)));
-    header.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-            BorderFactory.createEmptyBorder(8, 16, 8, 8)));
-    table.getTableHeader().setDefaultRenderer(header);
-    table.getTableHeader().setBackground(Theme.PANEL);
-    table.setFillsViewportHeight(true);
-    final JScrollPane scroll = new JScrollPane(table);
-    scroll.getViewport().setBackground(Theme.PANEL);
-    history.getContent().add(scroll, BorderLayout.CENTER);
-    history.getContent().add(TuiPanel.emptyState("No trades yet"), BorderLayout.SOUTH);
+    final JPanel tiles = new JPanel(new GridLayout(1, 4, 16, 0));
+    tiles.setOpaque(false);
+    tiles.add(TuiPanel.tile(StrategiesViewModel.TOTAL_RETURN_LABEL, totalReturnLabel, null));
+    tiles.add(
+        TuiPanel.tile(StrategiesViewModel.VERSUS_BUY_AND_HOLD_LABEL, versusLabel, buyAndHoldLabel));
+    tiles.add(
+        TuiPanel.tile(
+            StrategiesViewModel.TRADES_LABEL,
+            tradesLabel,
+            Theme.label(StrategiesViewModel.TRADES_DETAIL, 12f, false, Theme.MUTED)));
+    tiles.add(TuiPanel.tile(StrategiesViewModel.WIN_RATE_LABEL, winRateLabel, winDetailLabel));
 
-    final JPanel row = new JPanel(new GridBagLayout());
-    row.setOpaque(false);
-    final GridBagConstraints c = new GridBagConstraints();
-    c.fill = GridBagConstraints.BOTH;
-    c.weighty = 1;
-    c.weightx = 3;
-    row.add(value, c);
-    c.weightx = 2;
-    c.insets = new java.awt.Insets(0, 16, 0, 0);
-    row.add(history, c);
-    return row;
+    final JPanel results = new JPanel(new BorderLayout(0, 12));
+    results.setOpaque(false);
+    results.add(heading, BorderLayout.NORTH);
+    results.add(tiles, BorderLayout.CENTER);
+    // Keep the tiles at their natural height instead of stretching them down the window.
+    final JPanel top = new JPanel(new BorderLayout());
+    top.setOpaque(false);
+    top.add(results, BorderLayout.NORTH);
+    return top;
   }
 
-  private void chooseType(String type) {
-    pairsButton.setActive(PAIRS.equals(type));
-    crossoverButton.setActive(CROSSOVER.equals(type));
-    paramCards.show(params, type);
+  /**
+   * Replaces the ticker fields with one per stock label. What was typed is kept field by field,
+   * so switching strategies keeps the traded stock.
+   */
+  private void rebuildTickerFields(List<String> stockLabels) {
+    final List<String> typed = new ArrayList<>();
+    for (JTextField field : tickerFields) {
+      typed.add(field.getText());
+    }
+    fieldRow.removeAll();
+    tickerFields.clear();
+    tickerHints.clear();
+    for (int i = 0; i < stockLabels.size(); i++) {
+      final JTextField field = tickerField();
+      if (i < typed.size()) {
+        field.setText(typed.get(i));
+      }
+      final JLabel hint = Theme.label(BLANK, 11f, false, Theme.DOWN);
+      // Enter in any field runs the backtest; editing a field marked unknown clears its outline.
+      field.addActionListener(event -> runBacktest());
+      clearErrorWhenEdited(field, hint);
+      tickerFields.add(field);
+      tickerHints.add(hint);
+      fieldRow.add(field(stockLabels.get(i), field, hint));
+    }
+    shownStockLabels = stockLabels;
+    fieldRow.revalidate();
+    fieldRow.repaint();
   }
 
-  private static JTextField numberField(String value) {
-    final JTextField field = Theme.textField(10);
-    field.setText(value);
+  /** Runs the backtest off the Swing thread, since it may wait on network requests. */
+  private void runBacktest() {
+    if (running) {
+      return;
+    }
+    // Lock the button and show progress while the network requests run.
+    running = true;
+    runButton.setEnabled(false);
+    statusLabel.setText(StrategiesViewModel.RUNNING_TEXT);
+
+    // Read the strategy and fields now, on the Swing thread; the worker only passes them to the
+    // controller. The presenter then updates the view model, which calls propertyChange().
+    final String strategyId = viewModel.getSelectedStrategyId();
+    final List<String> tickers = new ArrayList<>();
+    for (JTextField field : tickerFields) {
+      tickers.add(field.getText());
+    }
+    new SwingWorker<Void, Void>() {
+      @Override
+      protected Void doInBackground() {
+        backtestController.execute(strategyId, tickers);
+        return null;
+      }
+
+      @Override
+      protected void done() {
+        // Back on the Swing thread: unlock the button. get() rethrows anything the use case
+        // threw that the presenter didn't handle, so it is shown instead of lost.
+        running = false;
+        runButton.setEnabled(true);
+        statusLabel.setText(BLANK);
+        try {
+          get();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+          errorLabel.setText(
+              StrategiesViewModel.UNEXPECTED_ERROR_PREFIX + e.getCause().getMessage());
+        }
+      }
+    }.execute();
+  }
+
+  /** Copies the view model onto the screen. */
+  private void refresh() {
+    // Strategy: highlight its pill, show its description and one ticker field per stock.
+    for (int i = 0; i < strategyButtons.size(); i++) {
+      strategyButtons.get(i).setActive(
+          StrategiesViewModel.STRATEGY_IDS.get(i).equals(viewModel.getSelectedStrategyId()));
+    }
+    descriptionText.setText(orBlank(viewModel.getStrategyDescription()));
+    if (!viewModel.getStockLabels().equals(shownStockLabels)) {
+      rebuildTickerFields(viewModel.getStockLabels());
+    }
+
+    // Errors: one for the request as a whole, and one per ticker field for an unknown symbol.
+    errorLabel.setText(orBlank(viewModel.getError()));
+    final List<String> stockErrors = viewModel.getStockErrors();
+    for (int i = 0; i < tickerFields.size(); i++) {
+      final String stockError = i < stockErrors.size() ? stockErrors.get(i) : "";
+      mark(tickerFields.get(i), tickerHints.get(i), stockError);
+    }
+
+    // Results show "—" in each tile while there is no result.
+    final String title = viewModel.getResultTitle();
+    resultTitleLabel.setText(title.isEmpty() ? StrategiesViewModel.NO_RESULT_TEXT : title);
+    periodLabel.setText(orBlank(viewModel.getPeriodText()));
+    totalReturnLabel.setText(orDash(viewModel.getTotalReturnText()));
+    versusLabel.setText(orDash(viewModel.getVersusBuyAndHoldText()));
+    buyAndHoldLabel.setText(orBlank(viewModel.getBuyAndHoldText()));
+    tradesLabel.setText(orDash(viewModel.getTradesText()));
+    winRateLabel.setText(orDash(viewModel.getWinRateText()));
+    winDetailLabel.setText(orBlank(viewModel.getWinDetailText()));
+  }
+
+  /** Stacks a caption, a ticker field and its error hint, all left-aligned. */
+  private static JPanel field(String caption, JTextField input, JLabel hint) {
+    final JPanel box = new JPanel();
+    box.setOpaque(false);
+    box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+    final JLabel label = Theme.label(caption, 12f, false, Theme.MUTED);
+    for (JComponent part : new JComponent[] {label, input, hint}) {
+      part.setAlignmentX(LEFT_ALIGNMENT);
+      box.add(part);
+    }
+    label.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
+    return box;
+  }
+
+  /**
+   * Puts a caption above a control and a blank line below it, so it lines up with the ticker
+   * fields, which have a hint line underneath.
+   */
+  private static JPanel withCaption(String caption, JComponent component) {
+    final JPanel box = new JPanel(new BorderLayout(0, 6));
+    box.setOpaque(false);
+    box.add(Theme.label(caption, 12f, false, Theme.MUTED), BorderLayout.NORTH);
+    box.add(component, BorderLayout.CENTER);
+    box.add(Theme.label(BLANK, 11f, false, Theme.MUTED), BorderLayout.SOUTH);
+    return box;
+  }
+
+  /** A bold ticker field with an accent bar on its left. */
+  private static JTextField tickerField() {
+    final JTextField field = Theme.textField(8);
+    field.setFont(Theme.font(14f, true));
+    field.setBorder(normalFieldBorder());
     return field;
   }
 
-  private static JPanel caption(String text, JComponent input) {
-    final JPanel box = new JPanel(new BorderLayout(0, 6));
-    box.setOpaque(false);
-    final JLabel label = Theme.label(text, 12f, false, Theme.MUTED);
-    box.add(label, BorderLayout.NORTH);
-    box.add(input, BorderLayout.CENTER);
-    return box;
+  private static Border normalFieldBorder() {
+    return BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1, 3, 1, 1, Theme.ACCENT),
+        BorderFactory.createEmptyBorder(8, 10, 8, 10));
+  }
+
+  /** A tile's large value, "—" until there is a result. */
+  private static JLabel metricLabel() {
+    return Theme.label(StrategiesViewModel.NO_VALUE, 24f, false, Theme.TEXT);
+  }
+
+  /** A tile's small grey line under its value. */
+  private static JLabel detailLabel() {
+    return Theme.label(BLANK, 12f, false, Theme.MUTED);
+  }
+
+  /** Outlines a field in red and shows the hint, or restores it when the error is empty. */
+  private static void mark(JTextField field, JLabel hint, String error) {
+    final boolean bad = error != null && !error.isEmpty();
+    field.setBorder(bad ? Theme.fieldBorder(Theme.DOWN) : normalFieldBorder());
+    hint.setText(orBlank(error));
+  }
+
+  /** Removes a field's red outline as soon as the user starts correcting it. */
+  private static void clearErrorWhenEdited(JTextField field, JLabel hint) {
+    field
+        .getDocument()
+        .addDocumentListener(
+            new DocumentListener() {
+              @Override
+              public void insertUpdate(DocumentEvent event) {
+                mark(field, hint, "");
+              }
+
+              @Override
+              public void removeUpdate(DocumentEvent event) {
+                mark(field, hint, "");
+              }
+
+              @Override
+              public void changedUpdate(DocumentEvent event) {
+                mark(field, hint, "");
+              }
+            });
+  }
+
+  /** JLabels collapse when empty; a single space keeps the layout from jumping. */
+  private static String orBlank(String text) {
+    if (text == null || text.isEmpty()) {
+      return BLANK;
+    }
+    return text;
+  }
+
+  /** Shows "—" in a result field that has nothing to show yet. */
+  private static String orDash(String text) {
+    if (text == null || text.isEmpty()) {
+      return StrategiesViewModel.NO_VALUE;
+    }
+    return text;
   }
 }

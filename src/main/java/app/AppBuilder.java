@@ -10,11 +10,20 @@ import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
+import interface_adapter.strategies.BacktestController;
+import interface_adapter.strategies.BacktestPresenter;
+import interface_adapter.strategies.SelectStrategyController;
+import interface_adapter.strategies.SelectStrategyPresenter;
+import interface_adapter.strategies.StrategiesViewModel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -22,10 +31,19 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
+import use_case.backtest.BacktestInputBoundary;
+import use_case.backtest.BacktestInteractor;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
+import use_case.select_strategy.SelectStrategyInputBoundary;
+import use_case.select_strategy.SelectStrategyInteractor;
+import use_case.strategy.AfterHoursStrategyFactory;
+import use_case.strategy.MomentumStrategyFactory;
+import use_case.strategy.PairTradingStrategyFactory;
+import use_case.strategy.RandomStrategyFactory;
+import use_case.strategy.StrategyFactory;
 import view.PairAnalysisView;
 import view.StrategiesView;
 import view.WatchlistView;
@@ -54,6 +72,11 @@ public class AppBuilder {
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
+
+  private final StrategiesViewModel strategiesViewModel = new StrategiesViewModel();
+  private Map<String, StrategyFactory> strategies;
+  private SelectStrategyController selectStrategyController;
+  private BacktestController backtestController;
 
   private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
@@ -113,6 +136,45 @@ public class AppBuilder {
   }
 
   /**
+   * Builds the Select Strategy engine: presenter, interactor and controller. Uses no network.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addSelectStrategyUseCase() {
+    final SelectStrategyPresenter presenter = new SelectStrategyPresenter(strategiesViewModel);
+    final SelectStrategyInputBoundary interactor =
+        new SelectStrategyInteractor(getStrategies(), presenter);
+    selectStrategyController = new SelectStrategyController(interactor);
+    return this;
+  }
+
+  /**
+   * Builds the Backtest engine: data access, presenter, interactor and controller.
+   *
+   * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
+   * Symbols are checked against the stock list in {@code data/listing_status.csv} (downloaded on
+   * first use) before any prices are requested.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalArgumentException if the API key environment variable is not set
+   */
+  public AppBuilder addBacktestUseCase() {
+    final AlphaVantageClient client =
+        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
+    final AlphaVantageParser parser = new AlphaVantageParser();
+    final AlphaVantageStockDataAccessObject stockDataAccess =
+        new AlphaVantageStockDataAccessObject(client, parser);
+    final FileStockListingDataAccessObject listingDataAccess =
+        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+
+    final BacktestPresenter presenter = new BacktestPresenter(strategiesViewModel);
+    final BacktestInputBoundary interactor =
+        new BacktestInteractor(getStrategies(), listingDataAccess, stockDataAccess, presenter);
+    backtestController = new BacktestController(interactor);
+    return this;
+  }
+
+  /**
    * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()} first, since
    * the tab needs its controller.
    *
@@ -146,13 +208,20 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 3, Strategies and backtesting.
+   * Adds tab 3, Strategies and backtesting. Call {@link #addSelectStrategyUseCase()} and {@link
+   * #addBacktestUseCase()} first, since the tab needs their controllers.
    *
    * @return this builder, so calls can be chained
+   * @throws IllegalStateException if either use case has not been added yet
    */
   public AppBuilder addStrategiesTab() {
-    final StrategiesView strategiesView = new StrategiesView();
-    addTab(StrategiesView.VIEW_NAME, "Strategies", strategiesView);
+    if (selectStrategyController == null || backtestController == null) {
+      throw new IllegalStateException(
+          "call addSelectStrategyUseCase() and addBacktestUseCase() before addStrategiesTab()");
+    }
+    final StrategiesView strategiesView =
+        new StrategiesView(selectStrategyController, backtestController, strategiesViewModel);
+    addTab(strategiesView.getViewName(), "Strategies", strategiesView);
     return this;
   }
 
@@ -181,6 +250,25 @@ public class AppBuilder {
       showTab(firstTab);
     }
     return application;
+  }
+
+  /**
+   * Returns every strategy the user can backtest, keyed by id, creating them on first use. Both
+   * strategy use cases share this one map. Adding a strategy means adding its factory here.
+   */
+  private Map<String, StrategyFactory> getStrategies() {
+    if (strategies == null) {
+      strategies = new LinkedHashMap<>();
+      for (StrategyFactory factory :
+          List.of(
+              new PairTradingStrategyFactory(),
+              new AfterHoursStrategyFactory(),
+              new MomentumStrategyFactory(),
+              new RandomStrategyFactory(new Random()))) {
+        strategies.put(factory.getId(), factory);
+      }
+    }
+    return strategies;
   }
 
   private void addTab(String key, String title, JComponent view) {

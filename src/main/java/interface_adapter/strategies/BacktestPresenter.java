@@ -9,7 +9,9 @@ import use_case.backtest.BacktestOutputData;
 import use_case.backtest.BacktestUnknownSymbolOutputData;
 
 /**
- * Turns the backtest output data into strings to display and updates the view model with them.
+ * Turns the backtest output data into strings to display. Each outcome (a result, a message per
+ * unknown symbol, or an error) is written into a copy of the current {@link StrategiesState},
+ * which then replaces it in the view model.
  */
 public class BacktestPresenter implements BacktestOutputBoundary {
 
@@ -34,36 +36,37 @@ public class BacktestPresenter implements BacktestOutputBoundary {
     for (int i = 0; i < outputData.getTickers().size(); i++) {
       stocks.add(describe(outputData.getTickers().get(i), outputData.getCompanyNames().get(i)));
     }
-    viewModel.setResultTitle(outputData.getStrategyName() + " · " + String.join(" vs ", stocks));
-    viewModel.setPeriodText(
+    final StrategiesState state = new StrategiesState(viewModel.getState());
+    state.setResultTitle(outputData.getStrategyName() + " · " + String.join(" vs ", stocks));
+    state.setPeriodText(
         DATE_FORMAT.format(outputData.getStartDate()).toUpperCase(Locale.US)
             + " – "
             + DATE_FORMAT.format(outputData.getEndDate()).toUpperCase(Locale.US)
             + " · "
             + outputData.getTradingDays()
             + " trading days");
-    viewModel.setTotalReturnText(percent(outputData.getTotalReturn()));
-    viewModel.setBuyAndHoldText("Buy & hold " + percent(outputData.getBuyAndHoldReturn()));
-    viewModel.setVersusBuyAndHoldText(
+    state.setTotalReturnText(percent(outputData.getTotalReturn()));
+    state.setBuyAndHoldText("Buy & hold " + percent(outputData.getBuyAndHoldReturn()));
+    state.setVersusBuyAndHoldText(
         String.format(
             Locale.US,
             "%+.2f pts",
             (outputData.getTotalReturn() - outputData.getBuyAndHoldReturn()) * 100));
-    viewModel.setTradesText(Integer.toString(outputData.getTradeCount()));
+    state.setTradesText(Integer.toString(outputData.getTradeCount()));
     if (outputData.getTradeCount() == 0) {
-      viewModel.setWinRateText(StrategiesViewModel.NO_VALUE);
-      viewModel.setWinDetailText("No trades");
+      state.setWinRateText(StrategiesViewModel.NO_VALUE);
+      state.setWinDetailText("No trades");
     } else {
-      viewModel.setWinRateText(
-          String.format(Locale.US, "%.0f%%", outputData.getWinRate() * 100));
-      viewModel.setWinDetailText(
+      state.setWinRateText(String.format(Locale.US, "%.0f%%", outputData.getWinRate() * 100));
+      state.setWinDetailText(
           outputData.getWinningTradeCount()
               + " of "
               + outputData.getTradeCount()
               + " trades in profit");
     }
-    viewModel.setStockErrors(List.of());
-    viewModel.setError(null);
+    state.setStockErrors(List.of());
+    state.setError(null);
+    viewModel.setState(state);
     viewModel.firePropertyChanged();
   }
 
@@ -77,17 +80,21 @@ public class BacktestPresenter implements BacktestOutputBoundary {
         errors.add("");
       }
     }
-    viewModel.clearResult();
-    viewModel.setStockErrors(errors);
-    viewModel.setError(null);
+    final StrategiesState state = new StrategiesState(viewModel.getState());
+    state.clearResult();
+    state.setStockErrors(errors);
+    state.setError(null);
+    viewModel.setState(state);
     viewModel.firePropertyChanged();
   }
 
   @Override
   public void prepareFailView(String errorMessage) {
-    viewModel.clearResult();
-    viewModel.setStockErrors(List.of());
-    viewModel.setError(errorMessage);
+    final StrategiesState state = new StrategiesState(viewModel.getState());
+    state.clearResult();
+    state.setStockErrors(List.of());
+    state.setError(errorMessage);
+    viewModel.setState(state);
     viewModel.firePropertyChanged();
   }
 

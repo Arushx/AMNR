@@ -1,6 +1,7 @@
 package interface_adapter.strategies;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,45 +33,71 @@ class SelectStrategyPresenterTest {
         List.of("Traded stock", "Reference stock"));
   }
 
+  private static SelectStrategyOutputData momentum() {
+    return new SelectStrategyOutputData(
+        "momentum", "Trend following", "Holds while the stock is rising.", List.of("Stock"));
+  }
+
   @Test
   void successShowsTheStrategyAndItsTickerFields() {
     presenter.prepareSuccessView(pairTrading());
 
-    assertEquals("pair_trading", viewModel.getSelectedStrategyId());
-    assertEquals("Pair trading", viewModel.getStrategyName());
-    assertEquals("Buys the traded stock when it is cheap.", viewModel.getStrategyDescription());
-    assertEquals(List.of("Traded stock", "Reference stock"), viewModel.getStockLabels());
-    assertNull(viewModel.getError());
+    final StrategiesState state = viewModel.getState();
+    assertEquals("pair_trading", state.getSelectedStrategyId());
+    assertEquals("Pair trading", state.getStrategyName());
+    assertEquals("Buys the traded stock when it is cheap.", state.getStrategyDescription());
+    assertEquals(List.of("Traded stock", "Reference stock"), state.getStockLabels());
+    assertEquals(List.of("", ""), state.getTickers());
+    assertNull(state.getError());
 
     assertEquals(1, events.size());
     assertEquals(StrategiesViewModel.VIEW_NAME, events.get(0).getPropertyName());
-    assertSame(viewModel, events.get(0).getNewValue());
+    assertSame(state, events.get(0).getNewValue());
   }
 
   @Test
   void choosingAStrategyClearsTheOldResultAndErrors() {
-    viewModel.setTotalReturnText("+4.50%");
-    viewModel.setResultTitle("After-hours hold · KO");
-    viewModel.setStockErrors(List.of("No stock with symbol \"KOO\""));
-    viewModel.setError("Something failed");
+    final StrategiesState old = new StrategiesState();
+    old.setResultTitle("After-hours hold · KO");
+    old.setTotalReturnText("+4.50%");
+    old.setStockErrors(List.of("No stock with symbol \"KOO\""));
+    old.setError("Something failed");
+    viewModel.setState(old);
 
     presenter.prepareSuccessView(pairTrading());
 
-    assertEquals("", viewModel.getTotalReturnText());
-    assertEquals("", viewModel.getResultTitle());
-    assertTrue(viewModel.getStockErrors().isEmpty());
-    assertNull(viewModel.getError());
+    final StrategiesState state = viewModel.getState();
+    assertFalse(state.hasResult());
+    assertEquals("", state.getTotalReturnText());
+    assertTrue(state.getStockErrors().isEmpty());
+    assertNull(state.getError());
   }
 
   @Test
-  void failShowsTheErrorAndKeepsTheCurrentStrategy() {
+  void choosingAStrategyKeepsTheTypedTickersFieldByField() {
     presenter.prepareSuccessView(pairTrading());
+    final StrategiesState typed = viewModel.getState();
+    typed.setTickers(List.of("KO", "PEP"));
+
+    presenter.prepareSuccessView(momentum());
+    assertEquals(List.of("KO"), viewModel.getState().getTickers());
+
+    presenter.prepareSuccessView(pairTrading());
+    assertEquals(List.of("KO", ""), viewModel.getState().getTickers());
+  }
+
+  @Test
+  void failShowsTheErrorAndKeepsTheCurrentState() {
+    presenter.prepareSuccessView(pairTrading());
+    viewModel.getState().setResultTitle("Pair trading · KO vs PEP");
 
     presenter.prepareFailView("Choose a strategy to backtest.");
 
-    assertEquals("Choose a strategy to backtest.", viewModel.getError());
-    assertEquals("pair_trading", viewModel.getSelectedStrategyId());
-    assertEquals(2, viewModel.getStockLabels().size());
+    final StrategiesState state = viewModel.getState();
+    assertEquals("Choose a strategy to backtest.", state.getError());
+    assertEquals("pair_trading", state.getSelectedStrategyId());
+    assertEquals(2, state.getStockLabels().size());
+    assertEquals("Pair trading · KO vs PEP", state.getResultTitle());
     assertEquals(2, events.size());
   }
 }

@@ -2,6 +2,7 @@ package view;
 
 import interface_adapter.strategies.BacktestController;
 import interface_adapter.strategies.SelectStrategyController;
+import interface_adapter.strategies.StrategiesState;
 import interface_adapter.strategies.StrategiesViewModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -110,8 +111,10 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
   @Override
   public void propertyChange(PropertyChangeEvent event) {
-    // The presenter may run on the background worker thread; Swing must be updated on the EDT.
-    SwingUtilities.invokeLater(this::refresh);
+    // The event carries the new state. The presenter may run on the background worker thread;
+    // Swing must be updated on the EDT.
+    final StrategiesState state = (StrategiesState) event.getNewValue();
+    SwingUtilities.invokeLater(() -> refresh(state));
   }
 
   /** Builds the top panel: strategy pills, description, ticker fields, Run, and the error line. */
@@ -180,26 +183,22 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
   }
 
   /**
-   * Replaces the ticker fields with one per stock label. What was typed is kept field by field,
-   * so switching strategies keeps the traded stock.
+   * Replaces the ticker fields with one per stock label, filled with the tickers stored in the
+   * state, so switching strategies keeps what was typed.
    */
-  private void rebuildTickerFields(List<String> stockLabels) {
-    final List<String> typed = new ArrayList<>();
-    for (JTextField field : tickerFields) {
-      typed.add(field.getText());
-    }
+  private void rebuildTickerFields(List<String> stockLabels, List<String> tickers) {
     fieldRow.removeAll();
     tickerFields.clear();
     tickerHints.clear();
     for (int i = 0; i < stockLabels.size(); i++) {
       final JTextField field = tickerField();
-      if (i < typed.size()) {
-        field.setText(typed.get(i));
+      if (i < tickers.size()) {
+        field.setText(tickers.get(i));
       }
       final JLabel hint = Theme.label(BLANK, 11f, false, Theme.DOWN);
-      // Enter in any field runs the backtest; editing a field marked unknown clears its outline.
+      // Enter in any field runs the backtest; typing stores the tickers and clears the outline.
       field.addActionListener(event -> runBacktest());
-      clearErrorWhenEdited(field, hint);
+      whenEdited(field, hint);
       tickerFields.add(field);
       tickerHints.add(hint);
       fieldRow.add(field(stockLabels.get(i), field, hint));
@@ -209,23 +208,44 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
     fieldRow.repaint();
   }
 
+  /** Stores what is typed in the ticker fields in the state, as the user types. */
+  private void storeTickers() {
+    final List<String> tickers = new ArrayList<>();
+    for (JTextField field : tickerFields) {
+      tickers.add(field.getText());
+    }
+    final StrategiesState state = viewModel.getState();
+    state.setTickers(tickers);
+    viewModel.setState(state);
+  }
+
+  /** Turns the strategy pills and ticker fields on or off, so the form can't change mid-run. */
+  private void setFormEnabled(boolean enabled) {
+    for (TuiButton button : strategyButtons) {
+      button.setEnabled(enabled);
+    }
+    for (JTextField field : tickerFields) {
+      field.setEnabled(enabled);
+    }
+    runButton.setEnabled(enabled);
+  }
+
   /** Runs the backtest off the Swing thread, since it may wait on network requests. */
   private void runBacktest() {
     if (running) {
       return;
     }
-    // Lock the button and show progress while the network requests run.
+    // Lock the form and show progress while the network requests run. The presenter copies the
+    // state from the worker thread, so a ticker typed meanwhile would be lost.
     running = true;
-    runButton.setEnabled(false);
+    setFormEnabled(false);
     statusLabel.setText(StrategiesViewModel.RUNNING_TEXT);
 
-    // Read the strategy and fields now, on the Swing thread; the worker only passes them to the
+    // Read the strategy and tickers now, on the Swing thread; the worker only passes them to the
     // controller. The presenter then updates the view model, which calls propertyChange().
-    final String strategyId = viewModel.getSelectedStrategyId();
-    final List<String> tickers = new ArrayList<>();
-    for (JTextField field : tickerFields) {
-      tickers.add(field.getText());
-    }
+    final StrategiesState state = viewModel.getState();
+    final String strategyId = state.getSelectedStrategyId();
+    final List<String> tickers = state.getTickers();
     new SwingWorker<Void, Void>() {
       @Override
       protected Void doInBackground() {
@@ -235,10 +255,10 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
       @Override
       protected void done() {
-        // Back on the Swing thread: unlock the button. get() rethrows anything the use case
+        // Back on the Swing thread: unlock the form. get() rethrows anything the use case
         // threw that the presenter didn't handle, so it is shown instead of lost.
         running = false;
-        runButton.setEnabled(true);
+        setFormEnabled(true);
         statusLabel.setText(BLANK);
         try {
           get();
@@ -252,36 +272,36 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
     }.execute();
   }
 
-  /** Copies the view model onto the screen. */
-  private void refresh() {
+  /** Copies a state onto the screen. */
+  private void refresh(StrategiesState state) {
     // Strategy: highlight its pill, show its description and one ticker field per stock.
     for (int i = 0; i < strategyButtons.size(); i++) {
       strategyButtons.get(i).setActive(
-          StrategiesViewModel.STRATEGY_IDS.get(i).equals(viewModel.getSelectedStrategyId()));
+          StrategiesViewModel.STRATEGY_IDS.get(i).equals(state.getSelectedStrategyId()));
     }
-    descriptionText.setText(orBlank(viewModel.getStrategyDescription()));
-    if (!viewModel.getStockLabels().equals(shownStockLabels)) {
-      rebuildTickerFields(viewModel.getStockLabels());
+    descriptionText.setText(orBlank(state.getStrategyDescription()));
+    if (!state.getStockLabels().equals(shownStockLabels)) {
+      rebuildTickerFields(state.getStockLabels(), state.getTickers());
     }
 
     // Errors: one for the request as a whole, and one per ticker field for an unknown symbol.
-    errorLabel.setText(orBlank(viewModel.getError()));
-    final List<String> stockErrors = viewModel.getStockErrors();
+    errorLabel.setText(orBlank(state.getError()));
+    final List<String> stockErrors = state.getStockErrors();
     for (int i = 0; i < tickerFields.size(); i++) {
       final String stockError = i < stockErrors.size() ? stockErrors.get(i) : "";
       mark(tickerFields.get(i), tickerHints.get(i), stockError);
     }
 
     // Results show "—" in each tile while there is no result.
-    final String title = viewModel.getResultTitle();
-    resultTitleLabel.setText(title.isEmpty() ? StrategiesViewModel.NO_RESULT_TEXT : title);
-    periodLabel.setText(orBlank(viewModel.getPeriodText()));
-    totalReturnLabel.setText(orDash(viewModel.getTotalReturnText()));
-    versusLabel.setText(orDash(viewModel.getVersusBuyAndHoldText()));
-    buyAndHoldLabel.setText(orBlank(viewModel.getBuyAndHoldText()));
-    tradesLabel.setText(orDash(viewModel.getTradesText()));
-    winRateLabel.setText(orDash(viewModel.getWinRateText()));
-    winDetailLabel.setText(orBlank(viewModel.getWinDetailText()));
+    resultTitleLabel.setText(
+        state.hasResult() ? state.getResultTitle() : StrategiesViewModel.NO_RESULT_TEXT);
+    periodLabel.setText(orBlank(state.getPeriodText()));
+    totalReturnLabel.setText(orDash(state.getTotalReturnText()));
+    versusLabel.setText(orDash(state.getVersusBuyAndHoldText()));
+    buyAndHoldLabel.setText(orBlank(state.getBuyAndHoldText()));
+    tradesLabel.setText(orDash(state.getTradesText()));
+    winRateLabel.setText(orDash(state.getWinRateText()));
+    winDetailLabel.setText(orBlank(state.getWinDetailText()));
   }
 
   /** Stacks a caption, a ticker field and its error hint, all left-aligned. */
@@ -342,25 +362,33 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
     hint.setText(orBlank(error));
   }
 
-  /** Removes a field's red outline as soon as the user starts correcting it. */
-  private static void clearErrorWhenEdited(JTextField field, JLabel hint) {
+  /**
+   * As the user types in a field, stores the tickers in the state and removes the field's red
+   * outline, since they are correcting it.
+   */
+  private void whenEdited(JTextField field, JLabel hint) {
     field
         .getDocument()
         .addDocumentListener(
             new DocumentListener() {
+              private void edited() {
+                storeTickers();
+                mark(field, hint, "");
+              }
+
               @Override
               public void insertUpdate(DocumentEvent event) {
-                mark(field, hint, "");
+                edited();
               }
 
               @Override
               public void removeUpdate(DocumentEvent event) {
-                mark(field, hint, "");
+                edited();
               }
 
               @Override
               public void changedUpdate(DocumentEvent event) {
-                mark(field, hint, "");
+                edited();
               }
             });
   }

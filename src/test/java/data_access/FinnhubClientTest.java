@@ -50,8 +50,12 @@ class FinnhubClientTest {
     assertDoesNotThrow(() -> FinnhubClient.checkForError(200, "[]"));
   }
 
-  /** Calls the real API (uses 1 request). Runs only when FINNHUB_API_KEY is set. */
+  /**
+   * Calls the real API (uses 1 request). Runs only when asked for with RUN_LIVE_TESTS=true and
+   * FINNHUB_API_KEY is set.
+   */
   @Test
+  @EnabledIfEnvironmentVariable(named = "RUN_LIVE_TESTS", matches = "true")
   @EnabledIfEnvironmentVariable(named = "FINNHUB_API_KEY", matches = ".+")
   void fetchesRealCompanyNews() throws FinnhubException {
     FinnhubClient client = new FinnhubClient(System.getenv("FINNHUB_API_KEY"));

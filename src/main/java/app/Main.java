@@ -25,6 +25,9 @@ public class Main {
                   .addResearchTab()
                   .addRiskReportUseCase()
                   .addRiskTab()
+                  .addSelectStrategyUseCase()
+                  .addBacktestUseCase()
+                  .addStrategiesTab()
                   .build();
           application.pack();
           application.setLocationRelativeTo(null);

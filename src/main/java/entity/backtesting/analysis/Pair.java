@@ -4,7 +4,6 @@ import entity.PriceHistory;
 import entity.PricePoint;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -88,7 +87,7 @@ public class Pair {
    * @return the shared dates
    */
   public List<LocalDate> getSharedDates() {
-    return Collections.unmodifiableList(aligned.dates);
+    return List.copyOf(aligned.dates);
   }
 
   /**
@@ -117,25 +116,65 @@ public class Pair {
    * @return one z-score per shared date (empty if no dates are shared)
    */
   public List<Double> getSpreadScores() {
-    final int n = aligned.dates.size();
-    final List<Double> spread = new ArrayList<>();
-    for (int i = 0; i < n; i++) {
-      spread.add(Math.log(aligned.firstCloses.get(i) / aligned.secondCloses.get(i)));
-    }
-    if (n == 0) {
-      return Collections.emptyList();
+    final List<Double> spread = spread();
+    if (spread.isEmpty()) {
+      return List.of();
     }
     final double mean = mean(spread);
-    double sumSquares = 0;
-    for (double value : spread) {
-      sumSquares += (value - mean) * (value - mean);
-    }
-    final double deviation = Math.sqrt(sumSquares / n);
+    final double deviation = deviation(spread, mean);
     final List<Double> scores = new ArrayList<>();
     for (double value : spread) {
-      scores.add(deviation == 0 ? 0.0 : (value - mean) / deviation);
+      scores.add(standardize(value, mean, deviation));
     }
-    return Collections.unmodifiableList(scores);
+    return List.copyOf(scores);
+  }
+
+  /**
+   * Returns the spread's z-score on each shared date, measured only against that date and the
+   * {@code lookback - 1} dates before it. Unlike {@link #getSpreadScores()}, each score uses no
+   * later prices, so a backtest can act on it on the day it is known.
+   *
+   * <p>The first {@code lookback - 1} dates don't have enough history yet and are
+   * {@link Double#NaN}. A window whose spread never changes has a z-score of 0.
+   *
+   * @param lookback how many dates each score is measured over, including its own
+   * @return one value per shared date (empty if no dates are shared)
+   * @throws IllegalArgumentException if the lookback is less than 2
+   */
+  public List<Double> getRollingSpreadScores(int lookback) {
+    if (lookback < 2) {
+      throw new IllegalArgumentException("lookback must be at least 2");
+    }
+    final List<Double> spread = spread();
+    final List<Double> scores = new ArrayList<>();
+    for (int i = 0; i < spread.size(); i++) {
+      if (i < lookback - 1) {
+        scores.add(Double.NaN);
+      } else {
+        final List<Double> window = spread.subList(i - lookback + 1, i + 1);
+        final double mean = mean(window);
+        scores.add(standardize(spread.get(i), mean, deviation(window, mean)));
+      }
+    }
+    return List.copyOf(scores);
+  }
+
+  /**
+   * Returns the first stock's closing prices on the shared dates, oldest first.
+   *
+   * @return one value per shared date
+   */
+  public List<Double> getFirstCloses() {
+    return List.copyOf(aligned.firstCloses);
+  }
+
+  /**
+   * Returns the second stock's closing prices on the shared dates, oldest first.
+   *
+   * @return one value per shared date
+   */
+  public List<Double> getSecondCloses() {
+    return List.copyOf(aligned.secondCloses);
   }
 
   /**
@@ -193,7 +232,7 @@ public class Pair {
     for (double close : closes) {
       result.add(close / closes.get(0) * NORMALIZED_START);
     }
-    return Collections.unmodifiableList(result);
+    return List.copyOf(result);
   }
 
   private static List<Double> returns(List<Double> closes) {
@@ -201,7 +240,7 @@ public class Pair {
     for (int i = 1; i < closes.size(); i++) {
       result.add((closes.get(i) - closes.get(i - 1)) / closes.get(i - 1));
     }
-    return Collections.unmodifiableList(result);
+    return List.copyOf(result);
   }
 
   /** Calculates the Pearson correlation of two equally sized series. */
@@ -225,6 +264,31 @@ public class Pair {
       throw new IllegalStateException("Correlation is undefined for constant returns");
     }
     return numerator / Math.sqrt(sumSquaresX * sumSquaresY);
+  }
+
+  /** The log of the first close divided by the second, one per shared date. */
+  private List<Double> spread() {
+    final List<Double> spread = new ArrayList<>();
+    for (int i = 0; i < aligned.dates.size(); i++) {
+      spread.add(Math.log(aligned.firstCloses.get(i) / aligned.secondCloses.get(i)));
+    }
+    return spread;
+  }
+
+  /** The population standard deviation of the values around their mean. */
+  private static double deviation(List<Double> values, double mean) {
+    double sumSquares = 0;
+    for (double value : values) {
+      sumSquares += (value - mean) * (value - mean);
+    }
+    return Math.sqrt(sumSquares / values.size());
+  }
+
+  private static double standardize(double value, double mean, double deviation) {
+    if (deviation == 0) {
+      return 0.0;
+    }
+    return (value - mean) / deviation;
   }
 
   private static double mean(List<Double> values) {

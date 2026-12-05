@@ -3,7 +3,18 @@ package app;
 import data_access.AlphaVantageClient;
 import data_access.AlphaVantageParser;
 import data_access.AlphaVantageStockDataAccessObject;
+import data_access.CachingNewsDataAccessObject;
 import data_access.FileStockListingDataAccessObject;
+import data_access.FinbertModelFiles;
+import data_access.FinnhubClient;
+import data_access.FinnhubNewsDataAccessObject;
+import data_access.FinnhubNewsParser;
+import data_access.LazyFinbertSentimentClassifier;
+import data_access.RecentPriceHistoryCache;
+import data_access.SentimentLexiconLoader;
+import interface_adapter.explain_movement.ExplainMovementController;
+import interface_adapter.explain_movement.ExplainMovementPresenter;
+import interface_adapter.explain_movement.ExplainMovementViewModel;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
@@ -14,7 +25,11 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -22,10 +37,20 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
+import use_case.NewsDataAccessInterface;
+import use_case.NewsUnavailableException;
+import use_case.PriceHistoryDataAccessInterface;
+import use_case.explain_movement.EvidenceSelector;
+import use_case.explain_movement.ExplainMovementInteractor;
+import use_case.explain_movement.ExplainRecentMoveInteractor;
+import use_case.explain_movement.ExtractiveMoveSummarizer;
+import use_case.explain_movement.FallbackSentimentClassifier;
+import use_case.explain_movement.LexiconSentimentClassifier;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
+import view.ExplainMovementSection;
 import view.PairAnalysisView;
 import view.StrategiesView;
 import view.WatchlistView;
@@ -45,6 +70,11 @@ public class AppBuilder {
 
   private static final String TITLE = "AMNR"; // TODO Decide if this is our final
   private static final Path LISTING_FILE = Path.of("data", "listing_status.csv");
+  private static final Path NEWS_CACHE = Path.of("data", "news-cache");
+  /** How long Use Case 4 reuses a stock's prices, so one explanation costs one request. */
+  private static final Duration PRICE_REUSE = Duration.ofMinutes(10);
+  private static final String FINBERT_NAME = "FinBERT";
+  private static final String DICTIONARY_NAME = "Loughran-McDonald Master Dictionary";
 
   private final CardLayout cardLayout = new CardLayout();
   private final JPanel cardPanel = new JPanel(cardLayout);
@@ -54,6 +84,9 @@ public class AppBuilder {
 
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
+
+  private final ExplainMovementViewModel explainMovementViewModel = new ExplainMovementViewModel();
+  private ExplainMovementController explainMovementController;
 
   private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
@@ -154,6 +187,96 @@ public class AppBuilder {
     final StrategiesView strategiesView = new StrategiesView();
     addTab(StrategiesView.VIEW_NAME, "Strategies", strategiesView);
     return this;
+  }
+
+  /**
+   * Builds the Explain Movement engine (Use Case 4): which news likely moved a stock.
+   *
+   * <ul>
+   *   <li>Prices: Alpha Vantage ({@code ALPHA_VANTAGE_API_KEY}), reused for a few minutes so one
+   *       explanation costs one request.
+   *   <li>News: Finnhub ({@code FINNHUB_API_KEY}), saved in {@code data/news-cache}. Without the
+   *       key the app still starts and the box says the key is missing.
+   *   <li>Sentiment: FinBERT, downloaded on the first explanation into {@code FINBERT_MODEL_DIR}
+   *       or {@code ~/.amnr/models}, with the Loughran-McDonald Master Dictionary as the backup.
+   * </ul>
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalArgumentException if the Alpha Vantage key environment variable is not set
+   */
+  public AppBuilder addExplainMovementUseCase() {
+    final AlphaVantageClient client =
+        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
+    final AlphaVantageParser parser = new AlphaVantageParser();
+    final PriceHistoryDataAccessInterface prices =
+        new RecentPriceHistoryCache(
+            new AlphaVantageStockDataAccessObject(client, parser), PRICE_REUSE,
+            Clock.systemUTC());
+    final FileStockListingDataAccessObject listingDataAccess =
+        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+    final FallbackSentimentClassifier sentiment =
+        new FallbackSentimentClassifier(
+            new LazyFinbertSentimentClassifier(
+                new FinbertModelFiles(
+                    FinbertModelFiles.directoryOrDefault(System.getenv("FINBERT_MODEL_DIR")))),
+            FINBERT_NAME,
+            dictionaryClassifier(),
+            DICTIONARY_NAME);
+
+    final ExplainMovementPresenter presenter =
+        new ExplainMovementPresenter(explainMovementViewModel);
+    final ExplainMovementInteractor explainMovement =
+        new ExplainMovementInteractor(
+            prices, newsDataAccess(), sentiment, new EvidenceSelector(),
+            new ExtractiveMoveSummarizer(), presenter);
+    final ExplainRecentMoveInteractor interactor =
+        new ExplainRecentMoveInteractor(
+            listingDataAccess, prices, explainMovement, presenter, sentiment);
+    explainMovementController = new ExplainMovementController(interactor);
+    return this;
+  }
+
+  /**
+   * Fills the Watchlist tab's "Why did it move?" box with the Explain Movement section. Call
+   * {@link #addWatchlistTab()} and {@link #addExplainMovementUseCase()} first.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalStateException if the tab or the use case has not been added yet
+   */
+  public AppBuilder addExplainMovementSection() {
+    if (watchlistView == null || explainMovementController == null) {
+      throw new IllegalStateException(
+          "call addWatchlistTab() and addExplainMovementUseCase() before "
+              + "addExplainMovementSection()");
+    }
+    watchlistView.setExplainContent(
+        new ExplainMovementSection(
+            explainMovementController, explainMovementViewModel, searchStockViewModel,
+            watchlistView::getSelectedRange));
+    return this;
+  }
+
+  /** Finnhub news, saved to files; or, without a key, a source that says the key is missing. */
+  private static NewsDataAccessInterface newsDataAccess() {
+    final String key = System.getenv("FINNHUB_API_KEY");
+    if (key == null || key.isBlank()) {
+      return (symbol, from, to) -> {
+        throw new NewsUnavailableException(
+            "set the FINNHUB_API_KEY environment variable to load news");
+      };
+    }
+    return new CachingNewsDataAccessObject(
+        new FinnhubNewsDataAccessObject(new FinnhubClient(key), new FinnhubNewsParser()),
+        NEWS_CACHE, Clock.systemUTC());
+  }
+
+  /** The Loughran-McDonald classifier; its word list is bundled, so failing here is a bug. */
+  private static LexiconSentimentClassifier dictionaryClassifier() {
+    try {
+      return new LexiconSentimentClassifier(new SentimentLexiconLoader().loadDefault());
+    } catch (IOException e) {
+      throw new UncheckedIOException("could not read the bundled sentiment dictionary", e);
+    }
   }
 
   /**

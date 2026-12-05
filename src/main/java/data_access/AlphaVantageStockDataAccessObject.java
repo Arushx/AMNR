@@ -37,7 +37,7 @@ public class AlphaVantageStockDataAccessObject
       return parser.parseQuote(client.fetchGlobalQuote(symbol));
     } catch (AlphaVantageException e) {
       throw new StockDataUnavailableException(
-          "Could not get a quote for " + symbol + ": " + e.getMessage());
+          "Could not get a quote for " + symbol + ": Likely cause is that you exceeded the rate limit of 25 requests per day."); //+ e.getMessage());
     }
   }
 

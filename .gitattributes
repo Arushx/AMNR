@@ -1,0 +1,4 @@
+# FinBERT's vocab.txt and config.json must stay byte-for-byte identical to the
+# Hugging Face originals (LocalFinbertSentimentClassifierTest checks their
+# checksums), so Git must never convert their line endings, e.g. to CRLF on Windows.
+src/main/resources/finbert/** -text

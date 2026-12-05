@@ -1,5 +1,9 @@
-package entity;
+package use_case;
 
+import entity.PriceHistory;
+import entity.PricePoint;
+import entity.PriceTarget;
+import entity.TargetHit;
 import java.util.List;
 
 /**

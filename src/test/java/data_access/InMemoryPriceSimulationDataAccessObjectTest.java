@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import entity.AlertCondition;
 import entity.PriceHistory;
 import entity.PricePoint;
-import entity.PriceSimulation;
 import entity.PriceTarget;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import use_case.PriceSimulation;
 
 class InMemoryPriceSimulationDataAccessObjectTest {
 

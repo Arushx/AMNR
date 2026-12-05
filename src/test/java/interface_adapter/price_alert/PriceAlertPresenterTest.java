@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.AlertCondition;
 import entity.HitType;
-import entity.SimulationStatus;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import use_case.SimulationStatus;
 import use_case.set_price_target.SetPriceTargetOutputData;
 import use_case.simulate_price.SimulatePriceDayOutputData;
 

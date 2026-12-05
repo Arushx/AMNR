@@ -2,10 +2,10 @@ package use_case.set_price_target;
 
 import entity.PriceHistory;
 import entity.PricePoint;
-import entity.PriceSimulation;
 import entity.PriceTarget;
 import java.util.Locale;
 import use_case.PriceHistoryDataAccessInterface;
+import use_case.PriceSimulation;
 import use_case.PriceSimulationDataAccessInterface;
 import use_case.StockDataUnavailableException;
 

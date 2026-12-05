@@ -1,4 +1,4 @@
-package entity;
+package use_case;
 
 /** Whether a {@link PriceSimulation} is moving forward, waiting, or done. */
 public enum SimulationStatus {

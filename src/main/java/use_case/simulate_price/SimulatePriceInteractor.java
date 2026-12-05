@@ -1,11 +1,11 @@
 package use_case.simulate_price;
 
 import entity.PricePoint;
-import entity.PriceSimulation;
 import entity.PriceTarget;
-import entity.SimulationStatus;
 import entity.TargetHit;
+import use_case.PriceSimulation;
 import use_case.PriceSimulationDataAccessInterface;
+import use_case.SimulationStatus;
 
 /**
  * Applies one action to the replay that Set Price Target started: advance a day, pause or resume.

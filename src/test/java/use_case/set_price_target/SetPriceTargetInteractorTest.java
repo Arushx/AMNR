@@ -9,14 +9,14 @@ import data_access.InMemoryPriceSimulationDataAccessObject;
 import entity.AlertCondition;
 import entity.PriceHistory;
 import entity.PricePoint;
-import entity.PriceSimulation;
-import entity.SimulationStatus;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.PriceHistoryDataAccessInterface;
+import use_case.PriceSimulation;
+import use_case.SimulationStatus;
 import use_case.StockDataUnavailableException;
 
 /** Unit tests with a fake history source and a fake presenter: no network, no Swing. */

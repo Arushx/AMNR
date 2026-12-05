@@ -1,6 +1,6 @@
 package data_access;
 
-import entity.PriceSimulation;
+import use_case.PriceSimulation;
 import use_case.PriceSimulationDataAccessInterface;
 
 /**

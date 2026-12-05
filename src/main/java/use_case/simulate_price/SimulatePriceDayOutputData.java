@@ -2,8 +2,8 @@ package use_case.simulate_price;
 
 import entity.AlertCondition;
 import entity.HitType;
-import entity.SimulationStatus;
 import java.time.LocalDate;
+import use_case.SimulationStatus;
 
 /**
  * The day the replay is on, its prices, and whether the replay is running, paused or finished.

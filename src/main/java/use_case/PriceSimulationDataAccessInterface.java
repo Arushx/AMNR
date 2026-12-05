@@ -1,7 +1,5 @@
 package use_case;
 
-import entity.PriceSimulation;
-
 /**
  * Keeps the price replay that is currently running, so the use case that starts it and the use
  * case that moves it along work on the same one.

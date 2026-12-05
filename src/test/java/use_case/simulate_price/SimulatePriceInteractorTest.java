@@ -10,14 +10,14 @@ import entity.AlertCondition;
 import entity.HitType;
 import entity.PriceHistory;
 import entity.PricePoint;
-import entity.PriceSimulation;
 import entity.PriceTarget;
-import entity.SimulationStatus;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import use_case.PriceSimulation;
+import use_case.SimulationStatus;
 
 /** Unit tests with a real replay in the in-memory store and a fake presenter: no Swing, no timer. */
 class SimulatePriceInteractorTest {

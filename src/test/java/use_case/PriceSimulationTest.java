@@ -1,4 +1,4 @@
-package entity;
+package use_case;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import entity.AlertCondition;
+import entity.PriceHistory;
+import entity.PricePoint;
+import entity.PriceTarget;
+import entity.TargetHit;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;

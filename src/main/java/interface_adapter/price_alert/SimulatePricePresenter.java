@@ -2,7 +2,7 @@ package interface_adapter.price_alert;
 
 import entity.AlertCondition;
 import entity.HitType;
-import entity.SimulationStatus;
+import use_case.SimulationStatus;
 import use_case.simulate_price.SimulatePriceDayOutputData;
 import use_case.simulate_price.SimulatePriceOutputBoundary;
 

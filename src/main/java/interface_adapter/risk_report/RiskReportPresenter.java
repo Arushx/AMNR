@@ -9,7 +9,7 @@ import use_case.risk_report.RiskReportOutputBoundary;
 import use_case.risk_report.RiskReportOutputData;
 
 /**
- * Turns the risk report output data into text and chart data for the Risk tab.
+ * Turns the risk report output data into text and chart data for the Risk subtab of Research.
  *
  * <p>Each tile gets a value ("-18.6%") and a detail line ("Aug 14 high to Sep 9"). Percentages get
  * one decimal and an explicit sign for returns ("+2.3%", "-4.1%"); dates look like "Mar 3, 2026",

@@ -307,7 +307,7 @@ public class AppBuilder {
     }
     final RiskReportView riskReportView =
         new RiskReportView(riskReportController, riskReportViewModel, searchStockViewModel);
-    addTab(riskReportView.getViewName(), RiskReportViewModel.TAB_TITLE, riskReportView);
+    addTab(riskReportView.getViewName(), RiskReportViewModel.SUBTAB_TITLE, riskReportView);
     return this;
   }
 

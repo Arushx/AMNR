@@ -5,7 +5,7 @@ import java.beans.PropertyChangeSupport;
 import java.util.List;
 
 /**
- * Stores everything the Risk tab displays.
+ * Stores everything the Risk subtab of Research displays.
  *
  * <p>The fixed texts (tile titles, chart titles, status lines) are the constants below; the
  * results are written by the presenter, which then calls {@link #firePropertyChanged()}. The view
@@ -17,7 +17,8 @@ public class RiskReportViewModel {
 
   public static final String VIEW_NAME = "risk report";
 
-  public static final String TAB_TITLE = "Risk";
+  /** The label of this view's pill on the Research tab. */
+  public static final String SUBTAB_TITLE = "Risk";
   /** Shown in a tile while there is no report. */
   public static final String NO_VALUE = "—";
 

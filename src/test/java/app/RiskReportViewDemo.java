@@ -80,7 +80,7 @@ public final class RiskReportViewDemo {
 
     final JTabbedPane tabs = new JTabbedPane();
     tabs.addTab("Watchlist (stand-in)", watchlist);
-    tabs.addTab(RiskReportViewModel.TAB_TITLE,
+    tabs.addTab(RiskReportViewModel.SUBTAB_TITLE,
         new RiskReportView(controller, viewModel, searchViewModel));
 
     final JFrame frame = new JFrame("Risk tab demo");

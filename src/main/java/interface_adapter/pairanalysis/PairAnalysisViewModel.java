@@ -15,6 +15,8 @@ import java.util.List;
 public class PairAnalysisViewModel {
 
   public static final String VIEW_NAME = "pair analysis";
+  /** The label of this view's pill on the Research tab. */
+  public static final String SUBTAB_TITLE = "Pair analysis";
 
   public static final String FIRST_TICKER_LABEL = "Stock A";
   public static final String SECOND_TICKER_LABEL = "Stock B";

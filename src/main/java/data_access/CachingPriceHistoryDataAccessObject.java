@@ -13,6 +13,7 @@ import use_case.StockDataUnavailableException;
  * <p>It wraps another {@link PriceHistoryDataAccessInterface} and implements the same interface,
  * so the use cases can't tell the difference. Sharing one instance lets a later use case reuse the
  * history a search already fetched. Failures are not remembered, so the next request tries again.
+ * {@code synchronized} because several tabs share one instance from their own background threads.
  */
 public class CachingPriceHistoryDataAccessObject implements PriceHistoryDataAccessInterface {
 
@@ -29,7 +30,8 @@ public class CachingPriceHistoryDataAccessObject implements PriceHistoryDataAcce
   }
 
   @Override
-  public PriceHistory getDailyHistory(String symbol) throws StockDataUnavailableException {
+  public synchronized PriceHistory getDailyHistory(String symbol)
+      throws StockDataUnavailableException {
     final String key = symbol.trim().toUpperCase(Locale.ROOT);
     PriceHistory history = cache.get(key);
     if (history == null) {

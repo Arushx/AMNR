@@ -23,6 +23,8 @@ public class Main {
                   .addWatchlistTab()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
+                  .addRiskReportUseCase()
+                  .addRiskTab()
                   .build();
           application.pack();
           application.setLocationRelativeTo(null);

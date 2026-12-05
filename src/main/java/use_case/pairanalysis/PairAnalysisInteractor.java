@@ -79,7 +79,13 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
               pair.getSecondTicker(),
               secondListing.getName(),
               correlation,
-              pair.getSharedReturnCount()));
+              pair.getSharedReturnCount(),
+              pair.getSharedDates(),
+              pair.getFirstNormalized(),
+              pair.getSecondNormalized(),
+              pair.getSpreadScores(),
+              pair.getFirstReturns(),
+              pair.getSecondReturns()));
     } catch (StockDataUnavailableException e) {
       presenter.prepareFailView(e.getMessage());
     } catch (IllegalStateException e) {

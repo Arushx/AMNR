@@ -147,10 +147,10 @@ public class SearchStockConsoleDemo {
     final List<Double> closes = state.getChartCloses();
     final int n = closes.size();
     System.out.println("  Chart data: " + n + " days, "
-        + state.getChartDates().get(0) + " to " + state.getChartDates().get(n - 1));
+        + state.getChartDateLabels().get(0) + " to " + state.getChartDateLabels().get(n - 1));
     final int from = Math.max(0, n - 5);
     for (int i = from; i < n; i++) {
-      System.out.printf("    %s  close %.2f%n", state.getChartDates().get(i), closes.get(i));
+      System.out.printf("    %s  close %.2f%n", state.getChartDateLabels().get(i), closes.get(i));
     }
   }
 

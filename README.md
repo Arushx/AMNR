@@ -75,7 +75,11 @@ A stock's daily prices, always ordered from oldest to newest.
 The latest price of a stock and how much it moved since the previous close.
 - **Fields:** `symbol`, `price`, `change`, `changePercent`, `latestTradingDay`
 
-(More entities, such as a watchlist, will be added with their use cases.)
+### Watchlist
+The ticker symbols one user has saved, in the order they were added. Stored in the `watchlist` table of the local SQLite database.
+- **Fields:** `username`, `symbols` (list of ticker symbols)
+- **Methods:** `contains(symbol)`, `withSymbol(symbol)`, `withoutSymbol(symbol)` (both return a new watchlist)
+- **Rules:** symbols are stored trimmed and uppercase (1–5 letters, optionally a class letter such as `BRK.B`); no symbol appears twice
 ---
 ## API Usage
 **API Name:** Alpha Vantage (stock market data)
@@ -101,8 +105,16 @@ The latest price of a stock and how much it moved since the previous close.
 - **Changes:** kept only non-delisted US common stocks (removed preferred shares, warrants, units, rights and notes), kept the first sentences of each description (at most about 300 characters), and blanked the generic placeholder descriptions.
 ---
 ## Design Diagrams
+Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
+
 ### UML Class Diagram
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_class_diagram.puml`](plantuml/use_case_7_class_diagram.puml)
+- Use Case 1 (Search Stock): [`plantuml/use_case_1_class_diagram.puml`](plantuml/use_case_1_class_diagram.puml)
+
 ### Sequence Diagrams
+- Use Case 7 (Semantic Search): [`plantuml/use_case_7_sequence_diagram.puml`](plantuml/use_case_7_sequence_diagram.puml)
+- Use Case 1 (Search Stock): [`plantuml/use_case_1_sequence_diagram.puml`](plantuml/use_case_1_sequence_diagram.puml)
+
 ---
 ## How to Run
 Requires JDK 11+ and Maven.

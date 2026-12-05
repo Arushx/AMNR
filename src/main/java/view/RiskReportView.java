@@ -7,8 +7,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
@@ -22,13 +21,13 @@ import view.tui.Theme;
 import view.tui.TuiPanel;
 
 /**
- * The Risk tab (Use Case 8): how bumpy and risky the stock shown on the Watchlist tab has been
- * over its last 100 trading days.
+ * The Risk subtab of Research (Use Case 8): how bumpy and risky the stock shown on the Watchlist
+ * tab has been over its last 100 trading days.
  *
- * <p>It has no search of its own. When the tab is opened, it reads the stock shown on the
+ * <p>It has no search of its own. When it comes on screen, it reads the stock shown on the
  * Watchlist tab from {@link SearchStockViewModel} (only listening, never changing it) and, if that
- * stock hasn't been analyzed yet, runs the use case on a background thread. Opening the tab again
- * for the same stock costs no API request. With no stock chosen, every tile shows "—".
+ * stock hasn't been analyzed yet, runs the use case on a background thread. Opening it again for
+ * the same stock costs no API request. With no stock chosen, every tile shows "—".
  *
  * <p>Layout, top to bottom: a status line; three headline tiles (level, volatility, period);
  * eight metric tiles; the daily close and drawdown charts. All text comes from {@link
@@ -75,7 +74,7 @@ public class RiskReportView extends JPanel {
   private String analyzedSymbol;
 
   /**
-   * Creates the tab.
+   * Creates the subtab.
    *
    * @param controller runs the risk report use case
    * @param viewModel where the report arrives
@@ -102,9 +101,10 @@ public class RiskReportView extends JPanel {
 
     viewModel.addPropertyChangeListener(event -> SwingUtilities.invokeLater(this::refresh));
     searchViewModel.addListener(() -> SwingUtilities.invokeLater(this::analyzeIfShowing));
-    addComponentListener(new ComponentAdapter() {
-      @Override
-      public void componentShown(ComponentEvent event) {
+    // Fires whenever this view comes on screen: when its Research subtab is chosen, or when the
+    // Research tab is opened with this subtab already chosen.
+    addHierarchyListener(event -> {
+      if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
         analyzeShownStock();
       }
     });
@@ -112,7 +112,7 @@ public class RiskReportView extends JPanel {
   }
 
   /**
-   * Returns the name this tab is registered under in the window.
+   * Returns the name this subtab is registered under in the Research tab.
    *
    * @return the view name
    */
@@ -173,7 +173,7 @@ public class RiskReportView extends JPanel {
     return charts;
   }
 
-  /** Runs the report again only if this tab is the one on screen. */
+  /** Runs the report again only if this subtab is the one on screen. */
   private void analyzeIfShowing() {
     if (isShowing()) {
       analyzeShownStock();
@@ -214,12 +214,12 @@ public class RiskReportView extends JPanel {
           return;
         }
         if (viewModel.getError() != null) {
-          // Try again the next time the tab is opened, e.g. after the rate limit passes.
+          // Try again the next time the subtab is opened, e.g. after the rate limit passes.
           analyzedSymbol = null;
         }
         refresh();
         // The Watchlist may have moved on to another stock while this one loaded. A failed stock
-        // is not retried here, only the next time the tab is opened.
+        // is not retried here, only the next time the subtab is opened.
         if (!symbol.equals(watchlistSymbol())) {
           analyzeIfShowing();
         }

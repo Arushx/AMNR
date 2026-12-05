@@ -18,6 +18,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -65,7 +66,8 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
       Theme.label(PairAnalysisViewModel.NO_VALUE, 32f, false, Theme.TEXT);
   private final JLabel pairLabel =
       Theme.label(PairAnalysisViewModel.NO_VALUE, 14f, true, Theme.TEXT);
-  private final JLabel detailLabel = wrapping();
+  private final JTextArea detailText =
+      Theme.paragraph(PairAnalysisViewModel.NO_VALUE, 13f, Theme.TEXT);
   private final JLabel errorLabel = Theme.label(BLANK, 13f, false, Theme.DOWN);
 
   // Charts and their captions. Each chart shows its empty message until a result arrives.
@@ -164,7 +166,7 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     tiles.add(TuiPanel.tile(PairAnalysisViewModel.CORRELATION_LABEL, correlationLabel, null));
 
     tiles.add(TuiPanel.tile(PairAnalysisViewModel.PAIR_LABEL, pairLabel, null));
-    tiles.add(TuiPanel.tile(PairAnalysisViewModel.DETAIL_LABEL, detailLabel, null));
+    tiles.add(TuiPanel.tile(PairAnalysisViewModel.DETAIL_LABEL, detailText, null));
     return tiles;
   }
 
@@ -273,13 +275,6 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     return Theme.label(BLANK, 11f, false, Theme.DOWN);
   }
 
-  /** A label with a fixed size, so long detail text wraps instead of widening the tile. */
-  private static JLabel wrapping() {
-    final JLabel label = Theme.label(PairAnalysisViewModel.NO_VALUE, 13f, false, Theme.TEXT);
-    label.setPreferredSize(new Dimension(260, 40));
-    return label;
-  }
-
   /** Runs the use case off the Swing thread, since it may wait on network requests. */
   private void runAnalysis() {
     if (running) {
@@ -322,11 +317,10 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
 
   /** Copies the view model onto the screen. */
   private void refresh() {
-    // Result tiles show "—" while there is no result; the detail text is wrapped in <html> so it
-    // can break onto a second line.
+    // Result tiles show "—" while there is no result.
     pairLabel.setText(orDash(viewModel.getPairText()));
     correlationLabel.setText(orDash(viewModel.getCorrelationText()));
-    detailLabel.setText("<html>" + orDash(viewModel.getDetailText()) + "</html>");
+    detailText.setText(orDash(viewModel.getDetailText()));
     refreshCharts();
     // Errors: one for the request as a whole, and one per ticker field for an unknown symbol.
     errorLabel.setText(orBlank(viewModel.getError()));

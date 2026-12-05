@@ -41,10 +41,11 @@ class AlphaVantageClientTest {
   }
 
   /**
-   * Calls the real API once. Runs only when ALPHA_VANTAGE_API_KEY is set, so it never runs on a
-   * machine without a key, and uses 1 of the 25 free daily requests.
+   * Calls the real API once, using 1 of the 25 free daily requests. Runs only when asked for with
+   * RUN_LIVE_TESTS=true and ALPHA_VANTAGE_API_KEY is set, so a plain test run never uses a request.
    */
   @Test
+  @EnabledIfEnvironmentVariable(named = "RUN_LIVE_TESTS", matches = "true")
   @EnabledIfEnvironmentVariable(named = "ALPHA_VANTAGE_API_KEY", matches = ".+")
   void fetchesRealQuote() throws Exception {
     AlphaVantageClient client = new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));

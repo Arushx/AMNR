@@ -31,19 +31,11 @@ public class SearchStockViewModel {
   public static final String DETAIL_EMPTY_TEXT =
       "Search for a stock by ticker or company name.<br>"
           + "Its latest quote and price history appear here.";
-  public static final String ADD_TO_WATCHLIST_LABEL = "★ ADD TO WATCHLIST";
-  public static final String ADD_TO_WATCHLIST_TOOLTIP = "Arrives with the Watchlist use case";
   public static final String COMPARE_LABEL = "COMPARE IN RESEARCH";
   public static final String RANGE_CHANGE_CAPTION = "RANGE";
   public static final String HIGH_CAPTION = "HIGH";
   public static final String LOW_CAPTION = "LOW";
   public static final String CHART_EMPTY = "No prices in this range";
-
-  // Watchlist sidebar, not built yet
-  public static final String WATCHLIST_TITLE = "My watchlist";
-  public static final String WATCHLIST_COUNT_TEXT = "0 STOCKS";
-  public static final String WATCHLIST_EMPTY_TEXT =
-      "Your saved stocks will<br>appear here once the<br>Watchlist use case is added.";
 
   // Explain movement panel, not built yet
   public static final String EXPLAIN_TITLE = "Why did it move?";

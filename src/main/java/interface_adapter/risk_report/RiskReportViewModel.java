@@ -19,6 +19,8 @@ public class RiskReportViewModel {
 
   /** The label of this view's pill on the Research tab. */
   public static final String SUBTAB_TITLE = "Risk";
+  public static final String TICKER_LABEL = "Stock";
+  public static final String ANALYZE_BUTTON_LABEL = "ANALYZE RISK";
   /** Shown in a tile while there is no report. */
   public static final String NO_VALUE = "—";
 
@@ -42,9 +44,8 @@ public class RiskReportViewModel {
   public static final String DRAWDOWN_CHART_NOTE = "0% = AT A NEW HIGH";
   public static final String DRAWDOWN_CHART_EMPTY = "How far below its high it closed each day";
 
-  /** Status line when the Watchlist tab shows no stock. */
-  public static final String NO_STOCK_TEXT =
-      "Search for a stock on the Watchlist tab to see its risk report.";
+  /** Status line before any stock has been analyzed. */
+  public static final String NO_STOCK_TEXT = "Enter a ticker to see its risk report.";
   /** Status line while a report loads; %s is the ticker. */
   public static final String ANALYZING_TEXT = "Analyzing %s...";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";
@@ -92,7 +93,7 @@ public class RiskReportViewModel {
   }
 
   /**
-   * Returns the line under the tab's top, e.g. "Showing ACME (Acme Corp) from the Watchlist tab".
+   * Returns the line under the tab's top, e.g. "Showing ACME (Acme Corp)".
    *
    * @return the text, or "" when there is no report
    */

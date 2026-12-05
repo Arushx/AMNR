@@ -49,7 +49,7 @@ class RiskReportPresenterTest {
     presenter.prepareSuccessView(acme().build());
 
     assertEquals("ACME (Acme Corp)", viewModel.getTitleText());
-    assertEquals("Showing ACME (Acme Corp) from the Watchlist tab", viewModel.getStatusText());
+    assertEquals("Showing ACME (Acme Corp)", viewModel.getStatusText());
     assertEquals("HIGH", viewModel.getLevelKey());
     assertEquals("High volatility", viewModel.getLevelText());
     assertEquals("45.7% a year", viewModel.getVolatilityText());

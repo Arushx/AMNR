@@ -62,6 +62,7 @@ import use_case.strategy.PairTradingStrategyFactory;
 import use_case.strategy.RandomStrategyFactory;
 import use_case.strategy.StrategyFactory;
 import view.PairAnalysisView;
+import view.ResearchView;
 import view.RiskReportView;
 import view.StrategiesView;
 import view.WatchlistView;
@@ -108,6 +109,7 @@ public class AppBuilder {
   private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
   private PairAnalysisView pairAnalysisView;
+  private ResearchView researchView;
 
   /**
    * Builds the Search Stock engine: data access, presenter, interactor and controller.
@@ -253,8 +255,8 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 2, Research (pair analysis). Call {@link #addPairAnalysisUseCase()} first, since
-   * the tab needs its controller.
+   * Adds tab 2, Research, with Pair analysis as its first subtab. Call {@link
+   * #addPairAnalysisUseCase()} first, since the subtab needs its controller.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalStateException if the use case has not been added yet
@@ -264,7 +266,10 @@ public class AppBuilder {
       throw new IllegalStateException("call addPairAnalysisUseCase() before addResearchTab()");
     }
     pairAnalysisView = new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
-    addTab(pairAnalysisView.getViewName(), "Research", pairAnalysisView);
+    researchView = new ResearchView();
+    researchView.addSubtab(
+        pairAnalysisView.getViewName(), PairAnalysisViewModel.SUBTAB_TITLE, pairAnalysisView);
+    addTab(ResearchView.VIEW_NAME, "Research", researchView);
     return this;
   }
 
@@ -295,19 +300,21 @@ public class AppBuilder {
   }
 
   /**
-   * Adds the Risk tab (Use Case 8). It shows the risk report of the stock on the Watchlist tab,
-   * so call {@link #addRiskReportUseCase()} first.
+   * Adds the Risk subtab to Research (Use Case 8), with its own ticker field. Call {@link
+   * #addRiskReportUseCase()} and {@link #addResearchTab()} first.
    *
    * @return this builder, so calls can be chained
-   * @throws IllegalStateException if the use case has not been added yet
+   * @throws IllegalStateException if the use case or the Research tab has not been added yet
    */
-  public AppBuilder addRiskTab() {
-    if (riskReportController == null) {
-      throw new IllegalStateException("call addRiskReportUseCase() before addRiskTab()");
+  public AppBuilder addRiskSubtab() {
+    if (riskReportController == null || researchView == null) {
+      throw new IllegalStateException(
+          "call addRiskReportUseCase() and addResearchTab() before addRiskSubtab()");
     }
     final RiskReportView riskReportView =
-        new RiskReportView(riskReportController, riskReportViewModel, searchStockViewModel);
-    addTab(riskReportView.getViewName(), RiskReportViewModel.SUBTAB_TITLE, riskReportView);
+        new RiskReportView(riskReportController, riskReportViewModel);
+    researchView.addSubtab(
+        riskReportView.getViewName(), RiskReportViewModel.SUBTAB_TITLE, riskReportView);
     return this;
   }
 
@@ -388,11 +395,15 @@ public class AppBuilder {
     tabBar.setActive(key);
   }
 
-  /** Switches to Research with the ticker in Stock A; used by Watchlist's "Compare" button. */
+  /**
+   * Switches to Research's Pair analysis subtab with the ticker in Stock A; used by Watchlist's
+   * "Compare" button.
+   */
   private void openInResearch(String ticker) {
     if (pairAnalysisView != null) {
       pairAnalysisView.setFirstTicker(ticker);
-      showTab(pairAnalysisView.getViewName());
+      researchView.showSubtab(pairAnalysisView.getViewName());
+      showTab(ResearchView.VIEW_NAME);
     }
   }
 

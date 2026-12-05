@@ -2,34 +2,33 @@ package view;
 
 import interface_adapter.risk_report.RiskReportController;
 import interface_adapter.risk_report.RiskReportViewModel;
-import interface_adapter.search_stock.SearchStockViewModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
-import java.awt.event.HierarchyEvent;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import view.tui.LineChart;
 import view.tui.Theme;
+import view.tui.TuiButton;
 import view.tui.TuiPanel;
 
 /**
- * The Risk subtab of Research (Use Case 8): how bumpy and risky the stock shown on the Watchlist
- * tab has been over its last 100 trading days.
+ * The Risk subtab of Research (Use Case 8): how bumpy and risky a stock has been over its last 100
+ * trading days.
  *
- * <p>It has no search of its own. When it comes on screen, it reads the stock shown on the
- * Watchlist tab from {@link SearchStockViewModel} (only listening, never changing it) and, if that
- * stock hasn't been analyzed yet, runs the use case on a background thread. Opening it again for
- * the same stock costs no API request. With no stock chosen, every tile shows "—".
+ * <p>The user types a ticker and presses Analyze (or Enter); the use case runs on a background
+ * thread, since it contacts the stock API. Before the first report, every tile shows "—".
  *
- * <p>Layout, top to bottom: a status line; three headline tiles (level, volatility, period);
+ * <p>Layout, top to bottom: the ticker field, Analyze and a status line; three headline tiles
+ * (level, volatility, period);
  * eight metric tiles; the daily close and drawdown charts. All text comes from {@link
  * RiskReportViewModel}.
  */
@@ -37,8 +36,11 @@ public class RiskReportView extends JPanel {
 
   private final RiskReportController controller;
   private final RiskReportViewModel viewModel;
-  private final SearchStockViewModel searchViewModel;
 
+  // Search row: the ticker field, Analyze, and a status line that also shows errors.
+  private final JTextField tickerField = tickerField();
+  private final TuiButton analyzeButton =
+      new TuiButton(RiskReportViewModel.ANALYZE_BUTTON_LABEL, TuiButton.Style.PRIMARY);
   private final JLabel statusLabel = Theme.label(" ", 13f, false, Theme.MUTED);
 
   private final JLabel levelValue = value();
@@ -69,45 +71,34 @@ public class RiskReportView extends JPanel {
   private final LineChart drawdownChart =
       new LineChart(RiskReportViewModel.DRAWDOWN_CHART_EMPTY);
 
+  /** True while a report is loading, so a second click or Enter doesn't start another. */
   private boolean running;
-  /** The ticker whose report is shown or loading; null when none, or the last attempt failed. */
-  private String analyzedSymbol;
 
   /**
    * Creates the subtab.
    *
    * @param controller runs the risk report use case
    * @param viewModel where the report arrives
-   * @param searchViewModel the Watchlist tab's search result, to know which stock is shown
    */
-  public RiskReportView(
-      RiskReportController controller,
-      RiskReportViewModel viewModel,
-      SearchStockViewModel searchViewModel) {
+  public RiskReportView(RiskReportController controller, RiskReportViewModel viewModel) {
     super(new BorderLayout(0, 16));
     this.controller = controller;
     this.viewModel = viewModel;
-    this.searchViewModel = searchViewModel;
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
     final JPanel top = new JPanel(new BorderLayout(0, 16));
     top.setOpaque(false);
-    top.add(buildStatusRow(), BorderLayout.NORTH);
+    top.add(buildSearchRow(), BorderLayout.NORTH);
     top.add(buildHeadlineTiles(), BorderLayout.CENTER);
     top.add(buildMetricTiles(), BorderLayout.SOUTH);
     add(top, BorderLayout.NORTH);
     add(buildCharts(), BorderLayout.CENTER);
 
     viewModel.addPropertyChangeListener(event -> SwingUtilities.invokeLater(this::refresh));
-    searchViewModel.addListener(() -> SwingUtilities.invokeLater(this::analyzeIfShowing));
-    // Fires whenever this view comes on screen: when its Research subtab is chosen, or when the
-    // Research tab is opened with this subtab already chosen.
-    addHierarchyListener(event -> {
-      if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-        analyzeShownStock();
-      }
-    });
+    // Clicking Analyze or pressing Enter in the field runs the report.
+    analyzeButton.addActionListener(event -> analyze());
+    tickerField.addActionListener(event -> analyze());
     refresh();
   }
 
@@ -120,10 +111,17 @@ public class RiskReportView extends JPanel {
     return RiskReportViewModel.VIEW_NAME;
   }
 
-  private JComponent buildStatusRow() {
+  /** Builds the top panel: the ticker field, Analyze, and the status line. */
+  private JComponent buildSearchRow() {
     final TuiPanel panel = new TuiPanel();
-    statusLabel.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
-    panel.getContent().add(statusLabel, BorderLayout.CENTER);
+    // Controls without a caption get a blank one, so every control in the row lines up.
+    final JPanel row =
+        TuiPanel.row(12,
+            withCaption(RiskReportViewModel.TICKER_LABEL, tickerField),
+            withCaption(" ", analyzeButton),
+            withCaption(" ", statusLabel));
+    row.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+    panel.getContent().add(row, BorderLayout.CENTER);
     return panel;
   }
 
@@ -173,26 +171,17 @@ public class RiskReportView extends JPanel {
     return charts;
   }
 
-  /** Runs the report again only if this subtab is the one on screen. */
-  private void analyzeIfShowing() {
-    if (isShowing()) {
-      analyzeShownStock();
-    }
-  }
-
-  /**
-   * Analyzes the stock shown on the Watchlist tab, unless it is already shown or loading here.
-   * Runs the use case off the Swing thread, since it contacts the stock API.
-   */
-  private void analyzeShownStock() {
-    final String symbol = watchlistSymbol();
-    if (running || symbol.isEmpty() || symbol.equals(analyzedSymbol)) {
-      refresh();
+  /** Runs the report for the typed ticker off the Swing thread, since it contacts the stock API. */
+  private void analyze() {
+    if (running) {
       return;
     }
+    // Lock the form and show progress while the request runs. The ticker is read now, on the
+    // Swing thread; the interactor checks it, so an empty field gets the use case's own error.
     running = true;
-    analyzedSymbol = symbol;
-    showStatus(String.format(RiskReportViewModel.ANALYZING_TEXT, symbol), Theme.MUTED);
+    setFormEnabled(false);
+    final String symbol = tickerField.getText();
+    showStatus(String.format(RiskReportViewModel.ANALYZING_TEXT, symbol.trim()), Theme.MUTED);
     new SwingWorker<Void, Void>() {
       @Override
       protected Void doInBackground() {
@@ -202,29 +191,27 @@ public class RiskReportView extends JPanel {
 
       @Override
       protected void done() {
+        // Back on the Swing thread: unlock the form. get() rethrows anything the use case threw
+        // that the presenter didn't handle, so it is shown instead of lost.
         running = false;
+        setFormEnabled(true);
         try {
           get();
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
-          analyzedSymbol = null;
           showStatus(RiskReportViewModel.UNEXPECTED_ERROR_PREFIX + e.getCause().getMessage(),
               Theme.DOWN);
           return;
         }
-        if (viewModel.getError() != null) {
-          // Try again the next time the subtab is opened, e.g. after the rate limit passes.
-          analyzedSymbol = null;
-        }
         refresh();
-        // The Watchlist may have moved on to another stock while this one loaded. A failed stock
-        // is not retried here, only the next time the subtab is opened.
-        if (!symbol.equals(watchlistSymbol())) {
-          analyzeIfShowing();
-        }
       }
     }.execute();
+  }
+
+  private void setFormEnabled(boolean enabled) {
+    tickerField.setEnabled(enabled);
+    analyzeButton.setEnabled(enabled);
   }
 
   /** Redraws everything from the view model. */
@@ -268,11 +255,6 @@ public class RiskReportView extends JPanel {
     drawdownChart.setSeries(viewModel.getChartDateLabels(), viewModel.getDrawdowns(), Theme.DOWN);
   }
 
-  private String watchlistSymbol() {
-    final String symbol = searchViewModel.getState().getSymbol();
-    return symbol == null ? "" : symbol.trim();
-  }
-
   private void showStatus(String text, Color color) {
     statusLabel.setText(text);
     statusLabel.setForeground(color);
@@ -311,6 +293,26 @@ public class RiskReportView extends JPanel {
 
   private static TuiPanel tile(String title, JLabel value, JLabel detail) {
     return TuiPanel.tile(title, value, detail);
+  }
+
+  /** Puts a small caption above a control. */
+  private static JPanel withCaption(String caption, JComponent component) {
+    final JPanel box = new JPanel(new BorderLayout(0, 6));
+    box.setOpaque(false);
+    box.add(Theme.label(caption, 12f, false, Theme.MUTED), BorderLayout.NORTH);
+    box.add(component, BorderLayout.CENTER);
+    return box;
+  }
+
+  /** A bold ticker field with an accent bar on its left, like the other Research fields. */
+  private static JTextField tickerField() {
+    final JTextField field = Theme.textField(8);
+    field.setFont(Theme.font(14f, true));
+    field.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 3, 1, 1, Theme.ACCENT),
+            BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+    return field;
   }
 
   private static JLabel value() {

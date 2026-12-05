@@ -6,22 +6,14 @@ import entity.StockListing;
 import interface_adapter.risk_report.RiskReportController;
 import interface_adapter.risk_report.RiskReportPresenter;
 import interface_adapter.risk_report.RiskReportViewModel;
-import interface_adapter.search_stock.SearchStockState;
-import interface_adapter.search_stock.SearchStockViewModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import use_case.PriceHistoryDataAccessInterface;
@@ -32,12 +24,12 @@ import view.RiskReportView;
 import view.tui.Theme;
 
 /**
- * Opens the Risk tab without an API key, to try its layout and behaviour by hand.
+ * Opens the Risk subtab on its own, without an API key, to try its layout and behaviour by hand.
  *
  * <p>The real presenter and interactor run on a fake stock list and made-up prices (100 trading
- * days of a seeded random walk), so every number on screen is consistent. The "Watchlist" tab here
- * is a stand-in: pick a ticker, press Show, then open the Risk tab. NOPE is not a known ticker and
- * TINY has too little data, to see the error line. Not a test; run its {@code main} method.
+ * days of a seeded random walk), so every number on screen is consistent. Type ACME, CALM or WILD
+ * and press Analyze. NOPE is not a known ticker and TINY has too little data, to see the error
+ * line. Not a test; run its {@code main} method.
  */
 public final class RiskReportViewDemo {
 
@@ -55,37 +47,15 @@ public final class RiskReportViewDemo {
 
   static JFrame show() {
     Theme.install();
-    final SearchStockViewModel searchViewModel = new SearchStockViewModel();
     final RiskReportViewModel viewModel = new RiskReportViewModel();
     final RiskReportController controller =
         new RiskReportController(
             new RiskReportInteractor(
                 new FakeListings(), new FakePrices(), new RiskReportPresenter(viewModel)));
 
-    final JComboBox<String> tickers =
-        new JComboBox<>(new String[] {"ACME", "CALM", "WILD", "NOPE", "TINY"});
-    final JButton showButton = new JButton("Show");
-    final JLabel shown = new JLabel("No stock shown yet");
-    showButton.addActionListener(event -> {
-      final SearchStockState state = new SearchStockState();
-      state.setSymbol((String) tickers.getSelectedItem());
-      searchViewModel.setState(state);
-      searchViewModel.notifyStateChanged();
-      shown.setText("Watchlist shows " + state.getSymbol() + ". Now open the Risk tab.");
-    });
-    final JPanel watchlist = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 12));
-    watchlist.add(tickers);
-    watchlist.add(showButton);
-    watchlist.add(shown);
-
-    final JTabbedPane tabs = new JTabbedPane();
-    tabs.addTab("Watchlist (stand-in)", watchlist);
-    tabs.addTab(RiskReportViewModel.SUBTAB_TITLE,
-        new RiskReportView(controller, viewModel, searchViewModel));
-
-    final JFrame frame = new JFrame("Risk tab demo");
+    final JFrame frame = new JFrame("Risk subtab demo");
     frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-    frame.getContentPane().add(tabs, BorderLayout.CENTER);
+    frame.getContentPane().add(new RiskReportView(controller, viewModel), BorderLayout.CENTER);
     frame.setPreferredSize(new Dimension(1440, 900));
     frame.pack();
     frame.setLocationRelativeTo(null);

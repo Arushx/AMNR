@@ -39,7 +39,7 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
   public void prepareSuccessView(RiskReportOutputData out) {
     final String title = describe(out.getSymbol(), out.getCompanyName());
     viewModel.setTitleText(title);
-    viewModel.setStatusText("Showing " + title + " from the Watchlist tab");
+    viewModel.setStatusText("Showing " + title);
     viewModel.setLevelKey(out.getVolatilityLevel());
     viewModel.setLevelText(levelText(out.getVolatilityLevel()));
     viewModel.setVolatilityText(percent(out.getAnnualizedVolatilityPercent()) + " a year");

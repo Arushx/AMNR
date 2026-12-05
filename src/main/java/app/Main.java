@@ -24,7 +24,7 @@ public class Main {
                   .addPairAnalysisUseCase()
                   .addResearchTab()
                   .addRiskReportUseCase()
-                  .addRiskTab()
+                  .addRiskSubtab()
                   .addSelectStrategyUseCase()
                   .addBacktestUseCase()
                   .addStrategiesTab()

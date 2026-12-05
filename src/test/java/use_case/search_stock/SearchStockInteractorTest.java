@@ -1,6 +1,7 @@
 package use_case.search_stock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,11 +10,13 @@ import entity.PricePoint;
 import entity.Quote;
 import entity.StockListing;
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import use_case.PriceHistoryDataAccessInterface;
 import use_case.QuoteDataAccessInterface;
+import use_case.RelatedStockFinder;
 import use_case.StockDataUnavailableException;
 import use_case.StockListingDataAccessInterface;
 
@@ -47,6 +50,10 @@ class SearchStockInteractorTest {
       implements QuoteDataAccessInterface, PriceHistoryDataAccessInterface {
     final List<String> requested = new ArrayList<>();
     boolean unavailable;
+    List<PricePoint> points =
+        List.of(
+            new PricePoint(DAY, 246.63, 247.85, 244.83, 247.13, 100),
+            new PricePoint(DAY.minusDays(1), 248.30, 248.77, 244.37, 244.67, 100));
 
     @Override
     public Quote getQuote(String symbol) throws StockDataUnavailableException {
@@ -59,11 +66,7 @@ class SearchStockInteractorTest {
     public PriceHistory getDailyHistory(String symbol) throws StockDataUnavailableException {
       requested.add(symbol);
       check(symbol);
-      return new PriceHistory(
-          symbol,
-          List.of(
-              new PricePoint(DAY, 246.63, 247.85, 244.83, 247.13, 100),
-              new PricePoint(DAY.minusDays(1), 248.30, 248.77, 244.37, 244.67, 100)));
+      return new PriceHistory(symbol, points);
     }
 
     private void check(String symbol) throws StockDataUnavailableException {
@@ -220,5 +223,151 @@ class SearchStockInteractorTest {
 
     assertEquals("daily request limit reached", presenter.error);
     assertNull(presenter.success);
+  }
+
+  /** Suggests fixed stocks for any sentence, or fails, and records what it was asked. */
+  private static class FakeRelatedFinder implements RelatedStockFinder {
+    final List<String> queries = new ArrayList<>();
+    List<StockListing> related =
+        List.of(new StockListing("XOM", "Exxon Mobil Corporation", ""),
+            new StockListing("CVX", "Chevron Corporation", ""));
+    boolean unavailable;
+
+    @Override
+    public List<StockListing> findRelated(String query, int limit)
+        throws StockDataUnavailableException {
+      queries.add(query);
+      if (unavailable) {
+        throw new StockDataUnavailableException("profiles missing");
+      }
+      return related;
+    }
+  }
+
+  private SearchStockInteractor withFinder(FakeRelatedFinder finder) {
+    return new SearchStockInteractor(listings, data, data, presenter, finder);
+  }
+
+  @Test
+  void sentenceWithNoNameMatchOffersRelatedStocks() {
+    FakeRelatedFinder finder = new FakeRelatedFinder();
+
+    withFinder(finder).execute(new SearchStockInputData("best selling oil stocks"));
+
+    assertEquals(List.of("best selling oil stocks"), finder.queries);
+    assertEquals(List.of("XOM", "CVX"), presenter.matches.getSymbols());
+    assertEquals(List.of("Exxon Mobil Corporation", "Chevron Corporation"),
+        presenter.matches.getNames());
+    assertNull(presenter.error);
+    assertTrue(data.requested.isEmpty());
+  }
+
+  @Test
+  void nameMatchesAreShownWithoutAskingForRelatedStocks() {
+    FakeRelatedFinder finder = new FakeRelatedFinder();
+
+    withFinder(finder).execute(new SearchStockInputData("apple"));
+
+    assertTrue(finder.queries.isEmpty());
+    assertEquals("AAPL", presenter.matches.getSymbols().get(0));
+  }
+
+  @Test
+  void noRelatedStocksStillReportsNoMatch() {
+    FakeRelatedFinder finder = new FakeRelatedFinder();
+    finder.related = List.of();
+
+    withFinder(finder).execute(new SearchStockInputData("no such company"));
+
+    assertEquals("No stocks match \"no such company\".", presenter.error);
+  }
+
+  @Test
+  void failingRelatedFinderStillReportsNoMatch() {
+    FakeRelatedFinder finder = new FakeRelatedFinder();
+    finder.unavailable = true;
+
+    withFinder(finder).execute(new SearchStockInputData("no such company"));
+
+    assertEquals("No stocks match \"no such company\".", presenter.error);
+  }
+
+  /** A close on each of the five days Nov 2–6, 2026, with that day's close as given. */
+  private static List<PricePoint> fiveDays(double... closes) {
+    final List<PricePoint> points = new ArrayList<>();
+    for (int i = 0; i < closes.length; i++) {
+      final double close = closes[i];
+      points.add(new PricePoint(LocalDate.of(2026, 11, 2 + i), close, close, close, close, 100));
+    }
+    return points;
+  }
+
+  @Test
+  void rangeCountsBackFromTheLatestPrice() {
+    data.points = fiveDays(100, 110, 90, 120, 130);
+
+    // The latest price is Nov 6, so two days back keeps Nov 4 to Nov 6.
+    interactor.execute(new SearchStockInputData("IBM", Period.ofDays(2)));
+
+    final SearchStockOutputData out = presenter.success;
+    assertEquals(
+        List.of(LocalDate.of(2026, 11, 4), LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 6)),
+        out.getDates());
+    assertEquals(List.of(90.0, 120.0, 130.0), out.getCloses());
+  }
+
+  @Test
+  void rangeStatsCoverOnlyTheRange() {
+    data.points = fiveDays(100, 110, 90, 120, 130);
+
+    interactor.execute(new SearchStockInputData("IBM", Period.ofDays(2)));
+
+    final SearchStockOutputData out = presenter.success;
+    assertTrue(out.hasRangeStats());
+    // 90 -> 130 is +44.44%; the whole history's 100 start and 110 are outside the range.
+    assertEquals(130.0 / 90.0 * 100 - 100, out.getRangeChangePercent(), 1e-9);
+    assertEquals(130.0, out.getRangeHigh());
+    assertEquals(90.0, out.getRangeLow());
+  }
+
+  @Test
+  void rangeWithFewerThanTwoDaysHasNoStats() {
+    data.points = fiveDays(100, 110, 90, 120, 130);
+
+    interactor.execute(new SearchStockInputData("IBM", Period.ZERO));
+
+    final SearchStockOutputData out = presenter.success;
+    assertEquals(List.of(130.0), out.getCloses());
+    assertFalse(out.hasRangeStats());
+  }
+
+  @Test
+  void noRangeShowsWholeHistoryWithItsStats() {
+    data.points = fiveDays(100, 110, 90, 120, 130);
+
+    search("IBM");
+
+    final SearchStockOutputData out = presenter.success;
+    assertEquals(5, out.getCloses().size());
+    assertEquals(30.0, out.getRangeChangePercent(), 1e-9);
+    assertEquals(130.0, out.getRangeHigh());
+    assertEquals(90.0, out.getRangeLow());
+  }
+
+  @Test
+  void rangeStartingOnAWeekendKeepsTheCloseBeforeIt() {
+    // Friday Nov 6 and Monday Nov 9, 2026. One day back from Monday is Sunday, so the range
+    // starts from Friday's close.
+    data.points =
+        List.of(
+            new PricePoint(LocalDate.of(2026, 11, 6), 100, 100, 100, 100, 100),
+            new PricePoint(LocalDate.of(2026, 11, 9), 110, 110, 110, 110, 100));
+
+    interactor.execute(new SearchStockInputData("IBM", Period.ofDays(1)));
+
+    final SearchStockOutputData out = presenter.success;
+    assertEquals(List.of(LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 9)), out.getDates());
+    assertTrue(out.hasRangeStats());
+    assertEquals(10.0, out.getRangeChangePercent(), 1e-9);
   }
 }

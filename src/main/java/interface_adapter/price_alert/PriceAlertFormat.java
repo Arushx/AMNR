@@ -14,6 +14,10 @@ final class PriceAlertFormat {
   private static final DateTimeFormatter DATE_FORMAT =
       DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US);
 
+  /** Matches the date labels on Search Stock's chart. */
+  private static final DateTimeFormatter CHART_DATE_FORMAT =
+      DateTimeFormatter.ofPattern("dd MMM uuuu", Locale.US);
+
   private PriceAlertFormat() {}
 
   static String money(double amount) {
@@ -22,6 +26,10 @@ final class PriceAlertFormat {
 
   static String date(LocalDate date) {
     return DATE_FORMAT.format(date);
+  }
+
+  static String chartDate(LocalDate date) {
+    return CHART_DATE_FORMAT.format(date).toUpperCase(Locale.US);
   }
 
   static String dayText(int dayNumber, int totalDays) {

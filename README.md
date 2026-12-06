@@ -31,8 +31,23 @@ As a new investor who doesn't know many company names, I want to describe the ki
 
 ---
 ## Use Cases
-### Use Case 1
-Search stocks by name and ticker and view historical data.
+### Use Case 1: Search Stock
+- **Actor:** an investor (User Story 1).
+- **Precondition:** the app is open on the Watchlist tab.
+- **Trigger:** the user types a ticker or a company name in the search box and presses Enter.
+- **Success outcome:** the stock's latest price, its change for the day, and a chart of its price over the chosen time range are shown.
+- **Main scenario:**
+  1. The user types a ticker, such as `IBM`, and presses Enter.
+  2. The app finds the ticker in its list of every US stock.
+  3. The app gets the stock's latest price and its recent daily prices.
+  4. The app shows the price, the day's change, and a one-month chart with the change, high and low for that month.
+  5. The user picks another time range (1 day, 1 week, 3 months or 100 days), and the chart and numbers update without asking the API again.
+- **Extensions:**
+  - 1a. The user types a company name, such as `apple`: the five best matching companies are listed, and picking one shows that stock.
+  - 1b. No ticker or company name matches: the app looks for related stocks by meaning instead (Use Case 7).
+  - 1c. The search box is empty: the app asks the user to enter a ticker or company name.
+  - 2a. A ticker that isn't in the list but looks like one (such as `SHOP.TO`) is still tried.
+  - 3a. The prices can't be fetched (for example, the daily API limit was reached or there is no internet): the app shows the reason.
 ### Use Case 2
 Save stocks to a watchlist for easy reference/monitoring
 ### Use Case 3
@@ -43,8 +58,22 @@ Tell the user of popular news events that occurred at the moment a specific stoc
 Test trading strategies on stocks of your choosing.
 ### Use Case 6
 User alert for stock price 
-### Use Case 7
-Asymmetric semantic search for stocks
+### Use Case 7: Semantic Search
+- **Actor:** an investor (User Story 7).
+- **Precondition:** the app is open. The search model and the company index are on the computer, or can be downloaded once.
+- **Trigger:** the user types a description that isn't a ticker or a company name, such as "biggest banks", and presses Enter.
+- **Success outcome:** a ranked list of stocks matching the description is shown to pick from.
+- **Main scenario:**
+  1. The user types "biggest banks" and presses Enter.
+  2. No ticker or company name matches, so the app compares the description with what each of 5,875 US companies does.
+  3. Ranking words such as "biggest" sort the matches by company size.
+  4. The best five matches are listed (for "biggest banks": BAC, RY, HSBC, JPM, TD).
+  5. The user picks one and sees its price and chart (Use Case 1).
+- **Extensions:**
+  - 2a. The search model can't run on this computer: the app matches the description by keywords instead.
+  - 2b. First search ever: the app builds its company index once (about 16 seconds) and saves it, so later searches take about a tenth of a second.
+  - 4a. Nothing is related: the app says that no stocks match.
+  - The same search works in the Research (Pair Analysis) and Strategies (Backtest) fields.
 ### Use Case 8
 N/A
 

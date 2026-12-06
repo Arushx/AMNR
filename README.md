@@ -1,10 +1,11 @@
-# Project Name
+# AMNR: Stock Terminal
 ## Team Information
 ### Team Members
 - Arush Gupta
 - Matteo Grassia
 - Reuben Kurian Mathew
 - Andrew Tu
+
 ---
 ## Project Description
 ### Domain
@@ -12,10 +13,11 @@ Our project aims to provide a finance terminal experience that gives users a com
 
 We also aim to provide a backtesting system that allows users to evaluate quantitative trading strategies suite, such as pairs trading and moving-average crossover strategies, using historical stock data. Users will be able to configure strategy parameters, select a testing period and initial investment, and evaluate simulated performance through portfolio value graphs, trade histories, and metrics such as total return and maximum drawdown. 
 By saving strategies and comparing their results against a buy-and-hold benchmark, users can explore how different approaches would have performed under past market conditions.
+
 ---
 ## User Stories
 ### User Story 1
-As a retail investor, I want to search for a stock by ticker symbol or company name or by statement so I can quickly find its latest available quote or related stocks
+As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look.
 ### User Story 2
 As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time.
 ### User Story 3
@@ -26,12 +28,25 @@ As a retail investor, I want to search for historical stock data so I can foreca
 As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated.
 ### User Story 6
 As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range.
+### User Story 7
+As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name.
 
-(Add additional user stories as needed.)
 ---
 ## Use Cases
-### Use Case 1
-Search stocks by name and ticker and view historical data.
+### Use Case 1: Search Stock
+- **Actor:** an investor (User Story 1).
+- **Precondition:** the app is open.
+- **Trigger:** the investor searches for a ticker or a company name.
+- **Success outcome:** the stock's latest price and a chart of its recent prices are shown.
+- **Main scenario:**
+  1. The investor enters a ticker, such as `IBM`.
+  2. The app shows the stock's latest price, today's change, and a one-month price chart.
+  3. The investor picks a different time range.
+  4. The app updates the chart for that range.
+- **Extensions:**
+  - 1a. The investor enters a company name, such as "apple": the app lists the matching companies, and the investor picks one. Continue at step 2.
+  - 1b. Nothing matches the name: the app looks for related stocks instead (Use Case 7).
+  - 2a. The prices can't be fetched: the app says why, and nothing else changes.
 ### Use Case 2
 Save stocks to a watchlist for easy reference/monitoring
 ### Use Case 3
@@ -42,14 +57,23 @@ Tell the user of popular news events that occurred at the moment a specific stoc
 Test trading strategies on stocks of your choosing.
 ### Use Case 6
 User alert for stock price 
-### Use Case 7
-Asymmetric semantic search for stocks
+### Use Case 7: Semantic Search
+- **Actor:** an investor (User Story 7).
+- **Precondition:** the app is open.
+- **Trigger:** the investor searches with a description that isn't a ticker or company name.
+- **Success outcome:** a ranked list of matching stocks is shown.
+- **Main scenario:**
+  1. The investor enters a description, such as "biggest banks".
+  2. The app lists the five stocks that match best. A word like "biggest" lists the largest companies first.
+  3. The investor picks one and sees its prices (Use Case 1).
+- **Extensions:**
+  - 2a. Nothing is related: the app says that no stocks match.
+  - 2b. The search model can't run on this computer: the app matches the description by keywords instead.
 ### Use Case 8
 N/A
 
 
 
-(Add additional use cases as needed.)
 ---
 ## Minimal Viable Product (MVP)
 | Team Member | MVP Use Case |
@@ -58,6 +82,7 @@ N/A
 | Matteo Grassia| Use Case 3,5|
 | Reuben Mathew | Use Case 4,8|
 | Andrew Tu | Use Case 2, 6|
+
 ---
 ## Entities
 ### PricePoint
@@ -85,6 +110,7 @@ The ticker symbols one user has saved, in the order they were added. Stored in t
 - **Fields:** `username`, `symbols` (list of ticker symbols)
 - **Methods:** `contains(symbol)`, `withSymbol(symbol)`, `withoutSymbol(symbol)` (both return a new watchlist)
 - **Rules:** symbols are stored trimmed and uppercase (1–5 letters, optionally a class letter such as `BRK.B`); no symbol appears twice
+
 ---
 ## API Usage
 **API Name:** Alpha Vantage (stock market data)
@@ -103,7 +129,7 @@ The ticker symbols one user has saved, in the order they were added. Stored in t
 
 **Setup:** set your key in the environment variable `ALPHA_VANTAGE_API_KEY` (for example in IntelliJ: *Run* → *Edit Configurations* → *Environment variables*). Never commit a key.
 
-**API Name:** Finnhub (company news, for Use Case 5)
+**API Name:** Finnhub (company news, for Use Case 4)
 
 **Documentation:** https://finnhub.io/docs/api/company-news
 
@@ -121,9 +147,9 @@ The ticker symbols one user has saved, in the order they were added. Stored in t
 
 The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it.
 
-**Sentiment word list (Use Case 5, no API):** `src/main/resources/sentiment/Loughran-McDonald_MasterDictionary_1993-2025.csv` is the Loughran-McDonald Master Dictionary from the [Notre Dame Software Repository for Accounting and Finance](https://sraf.nd.edu/loughranmcdonald-master-dictionary/). It is free for academic use; see their page for the terms. A word counts as positive or negative when its `Positive` or `Negative` column holds a positive year (the year it was added); a negative year such as `-2020` means it was removed, and those words are ignored.
+**Sentiment word list (Use Case 4, no API):** `src/main/resources/sentiment/Loughran-McDonald_MasterDictionary_1993-2025.csv` is the Loughran-McDonald Master Dictionary from the [Notre Dame Software Repository for Accounting and Finance](https://sraf.nd.edu/loughranmcdonald-master-dictionary/). It is free for academic use; see their page for the terms. A word counts as positive or negative when its `Positive` or `Negative` column holds a positive year (the year it was added); a negative year such as `-2020` means it was removed, and those words are ignored.
 
-**Sentiment model (Use Case 5, optional, no API key):** [FinBERT](https://huggingface.co/ProsusAI/finbert) by ProsusAI (Araci, 2019, arXiv:1908.10063), a BERT model trained on financial news, labels each article positive, negative or neutral. It catches headline words the dictionary misses ("plunge", "surge", "lawsuit").
+**Sentiment model (Use Case 4, optional, no API key):** [FinBERT](https://huggingface.co/ProsusAI/finbert) by ProsusAI (Araci, 2019, arXiv:1908.10063), a BERT model trained on financial news, labels each article positive, negative or neutral. It catches headline words the dictionary misses ("plunge", "surge", "lawsuit").
 - **Files:** from the ONNX copy at [Xenova/finbert](https://huggingface.co/Xenova/finbert), pinned to commit `8f269ab`. `vocab.txt` and `config.json` are small and bundled in `src/main/resources/finbert/`. The model, `onnx/model_quantized.onnx` (111 MB), is too big for GitHub (100 MB limit), so it is downloaded instead.
 - **First run:** the model is downloaded once to `~/.amnr/models/finbert-8f269ab/` (on Windows, `C:\Users\<you>\.amnr\...`) and checked against a fixed SHA-256 checksum. If the download fails (e.g. no internet), the app uses the dictionary instead.
 - **Speed (measured on a cloud CPU):** about 1 s to load the model, then about 0.8 s for 64 articles.
@@ -139,6 +165,13 @@ The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it
 
 - **Source:** [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) by Jeroen Bouma, MIT License (see `src/main/resources/stock_profiles_LICENSE.txt`).
 - **Changes:** kept only non-delisted US common stocks (removed preferred shares, warrants, units, rights and notes), kept the first sentences of each description (at most about 300 characters), and blanked the generic placeholder descriptions.
+
+**Search model (Use Case 7, no API key):** [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by sentence-transformers (Apache 2.0) turns each company profile and each search into 384 numbers that capture its meaning, so similar meanings get similar numbers.
+- **Files:** the quantized ONNX model, `onnx/model_qint8.onnx` (23 MB), and `vocab.txt`, pinned to commit `1110a24`. They are downloaded once to `data/models/all-MiniLM-L6-v2/` and checked against fixed SHA-256 checksums.
+- **First search:** the 5,875 profiles are turned into numbers once (about 16 seconds) and saved to `data/profile_vectors.bin` (8.8 MB). Later runs load that file in about a second, and each search takes about a tenth of a second.
+- **Runs locally** with ONNX Runtime: no account, key or rate limit, and it works offline after the first download. If the model can't run, the search falls back to keyword matching.
+- **Why this model:** on 18 test searches, the 5× bigger `all-mpnet-base-v2` found no more of the expected companies (40 vs 41 in the top 10), and took 110 MB to download and 67 s to build the index.
+
 ---
 ## Design Diagrams
 Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
@@ -173,6 +206,7 @@ The app opens on a login screen; choose *Create account* the first time. Account
 | `view` | Frameworks & Drivers | Swing views |
 | `data_access` | Frameworks & Drivers | API clients and file persistence |
 | `app` | Main component | `Main` and `AppBuilder`, which wire everything together |
+
 ---
 ## Notes
 [Any additional project information.]

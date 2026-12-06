@@ -15,12 +15,26 @@ import data_access.SentimentLexiconLoader;
 import interface_adapter.explain_movement.ExplainMovementController;
 import interface_adapter.explain_movement.ExplainMovementPresenter;
 import interface_adapter.explain_movement.ExplainMovementViewModel;
+import data_access.CachingPriceHistoryDataAccessObject;
+import data_access.FileProfileVectorDataAccessObject;
+import data_access.FileStockListingDataAccessObject;
+import data_access.MiniLmModelFiles;
+import data_access.OnnxTextEmbedder;
+import data_access.ResourceStockProfileDataAccessObject;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockViewModel;
+import interface_adapter.semantic_search.SemanticSearchController;
+import interface_adapter.semantic_search.SemanticSearchPresenter;
+import interface_adapter.semantic_search.SemanticSearchViewModel;
+import interface_adapter.strategies.BacktestController;
+import interface_adapter.strategies.BacktestPresenter;
+import interface_adapter.strategies.SelectStrategyController;
+import interface_adapter.strategies.SelectStrategyPresenter;
+import interface_adapter.strategies.StrategiesViewModel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
@@ -30,6 +44,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -46,11 +64,25 @@ import use_case.explain_movement.ExplainRecentMoveInteractor;
 import use_case.explain_movement.ExtractiveMoveSummarizer;
 import use_case.explain_movement.FallbackSentimentClassifier;
 import use_case.explain_movement.LexiconSentimentClassifier;
+import use_case.backtest.BacktestInputBoundary;
+import use_case.backtest.BacktestInteractor;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.search_stock.SearchStockInputBoundary;
 import use_case.search_stock.SearchStockInteractor;
 import view.ExplainMovementSection;
+import use_case.select_strategy.SelectStrategyInputBoundary;
+import use_case.select_strategy.SelectStrategyInteractor;
+import use_case.semantic_search.KeywordProfileMatcher;
+import use_case.semantic_search.SemanticProfileMatcher;
+import use_case.semantic_search.SemanticSearchInputBoundary;
+import use_case.semantic_search.SemanticSearchInteractor;
+import use_case.semantic_search.StockRanker;
+import use_case.strategy.AfterHoursStrategyFactory;
+import use_case.strategy.MomentumStrategyFactory;
+import use_case.strategy.PairTradingStrategyFactory;
+import use_case.strategy.RandomStrategyFactory;
+import use_case.strategy.StrategyFactory;
 import view.PairAnalysisView;
 import view.StrategiesView;
 import view.WatchlistView;
@@ -75,6 +107,8 @@ public class AppBuilder {
   private static final Duration PRICE_REUSE = Duration.ofMinutes(10);
   private static final String FINBERT_NAME = "FinBERT";
   private static final String DICTIONARY_NAME = "Loughran-McDonald Master Dictionary";
+  private static final Path MODEL_FOLDER = Path.of("data", "models", "all-MiniLM-L6-v2");
+  private static final Path VECTOR_FILE = Path.of("data", "profile_vectors.bin");
 
   private final CardLayout cardLayout = new CardLayout();
   private final JPanel cardPanel = new JPanel(cardLayout);
@@ -82,11 +116,26 @@ public class AppBuilder {
   private final SearchStockViewModel searchStockViewModel = new SearchStockViewModel();
   private SearchStockController searchStockController;
 
+  /**
+   * Price histories fetched by Search Stock, kept so a later use case on the same stock (e.g. the
+   * price alert replay) reuses them instead of calling the API again. Set by {@link
+   * #addSearchStockUseCase()}.
+   */
+  private CachingPriceHistoryDataAccessObject priceHistoryDataAccess;
+
+  private final SemanticSearchViewModel semanticSearchViewModel = new SemanticSearchViewModel();
+  private SemanticSearchController semanticSearchController;
+  private StockRanker stockRanker;
+
   private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
   private PairAnalysisController pairAnalysisController;
 
   private final ExplainMovementViewModel explainMovementViewModel = new ExplainMovementViewModel();
   private ExplainMovementController explainMovementController;
+  private final StrategiesViewModel strategiesViewModel = new StrategiesViewModel();
+  private Map<String, StrategyFactory> strategies;
+  private SelectStrategyController selectStrategyController;
+  private BacktestController backtestController;
 
   private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
@@ -100,6 +149,9 @@ public class AppBuilder {
    * The search view (added separately) uses {@link #searchStockViewModel} to display results and
    * {@link #searchStockController} to start a search.
    *
+   * <p>Price histories go through {@link #priceHistoryDataAccess}, so each one the search fetches
+   * is kept for later use cases. Quotes are live and are not kept.
+   *
    * @return this builder, so calls can be chained
    * @throws IllegalArgumentException if the API key environment variable is not set
    */
@@ -111,12 +163,47 @@ public class AppBuilder {
         new AlphaVantageStockDataAccessObject(client, parser);
     final FileStockListingDataAccessObject listingDataAccess =
         new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+    priceHistoryDataAccess = new CachingPriceHistoryDataAccessObject(stockDataAccess);
 
     final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
     final SearchStockInputBoundary interactor =
-        new SearchStockInteractor(listingDataAccess, stockDataAccess, stockDataAccess, presenter);
+        new SearchStockInteractor(
+            listingDataAccess, stockDataAccess, priceHistoryDataAccess, presenter, stockRanker());
     searchStockController = new SearchStockController(interactor);
     return this;
+  }
+
+  /**
+   * Builds the Semantic Search engine: find stocks from a sentence like "best selling oil stocks".
+   *
+   * <p>Needs no API key. Stock profiles ship with the app; the embedding model is downloaded once
+   * into {@code data/models/}, and profile embeddings are saved in
+   * {@code data/profile_vectors.bin}.
+   * The same ranker also gives Search Stock its suggestions when nothing matches by name.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addSemanticSearchUseCase() {
+    final SemanticSearchPresenter presenter = new SemanticSearchPresenter(semanticSearchViewModel);
+    final SemanticSearchInputBoundary interactor =
+        new SemanticSearchInteractor(stockRanker(), presenter);
+    semanticSearchController = new SemanticSearchController(interactor);
+    return this;
+  }
+
+  /** Creates the shared semantic ranker on first use, so both use cases use one copy. */
+  private StockRanker stockRanker() {
+    if (stockRanker == null) {
+      final OnnxTextEmbedder embedder = new OnnxTextEmbedder(new MiniLmModelFiles(MODEL_FOLDER));
+      stockRanker =
+          new StockRanker(
+              new ResourceStockProfileDataAccessObject(
+                  ResourceStockProfileDataAccessObject.DEFAULT_RESOURCE),
+              new SemanticProfileMatcher(
+                  embedder, new FileProfileVectorDataAccessObject(VECTOR_FILE)),
+              new KeywordProfileMatcher());
+    }
+    return stockRanker;
   }
 
   /**
@@ -142,6 +229,45 @@ public class AppBuilder {
     final PairAnalysisInputBoundary interactor =
         new PairAnalysisInteractor(listingDataAccess, stockDataAccess, presenter);
     pairAnalysisController = new PairAnalysisController(interactor);
+    return this;
+  }
+
+  /**
+   * Builds the Select Strategy engine: presenter, interactor and controller. Uses no network.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addSelectStrategyUseCase() {
+    final SelectStrategyPresenter presenter = new SelectStrategyPresenter(strategiesViewModel);
+    final SelectStrategyInputBoundary interactor =
+        new SelectStrategyInteractor(getStrategies(), presenter);
+    selectStrategyController = new SelectStrategyController(interactor);
+    return this;
+  }
+
+  /**
+   * Builds the Backtest engine: data access, presenter, interactor and controller.
+   *
+   * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
+   * Symbols are checked against the stock list in {@code data/listing_status.csv} (downloaded on
+   * first use) before any prices are requested.
+   *
+   * @return this builder, so calls can be chained
+   * @throws IllegalArgumentException if the API key environment variable is not set
+   */
+  public AppBuilder addBacktestUseCase() {
+    final AlphaVantageClient client =
+        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
+    final AlphaVantageParser parser = new AlphaVantageParser();
+    final AlphaVantageStockDataAccessObject stockDataAccess =
+        new AlphaVantageStockDataAccessObject(client, parser);
+    final FileStockListingDataAccessObject listingDataAccess =
+        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+
+    final BacktestPresenter presenter = new BacktestPresenter(strategiesViewModel);
+    final BacktestInputBoundary interactor =
+        new BacktestInteractor(getStrategies(), listingDataAccess, stockDataAccess, presenter);
+    backtestController = new BacktestController(interactor);
     return this;
   }
 
@@ -179,13 +305,20 @@ public class AppBuilder {
   }
 
   /**
-   * Adds tab 3, Strategies and backtesting.
+   * Adds tab 3, Strategies and backtesting. Call {@link #addSelectStrategyUseCase()} and {@link
+   * #addBacktestUseCase()} first, since the tab needs their controllers.
    *
    * @return this builder, so calls can be chained
+   * @throws IllegalStateException if either use case has not been added yet
    */
   public AppBuilder addStrategiesTab() {
-    final StrategiesView strategiesView = new StrategiesView();
-    addTab(StrategiesView.VIEW_NAME, "Strategies", strategiesView);
+    if (selectStrategyController == null || backtestController == null) {
+      throw new IllegalStateException(
+          "call addSelectStrategyUseCase() and addBacktestUseCase() before addStrategiesTab()");
+    }
+    final StrategiesView strategiesView =
+        new StrategiesView(selectStrategyController, backtestController, strategiesViewModel);
+    addTab(strategiesView.getViewName(), "Strategies", strategiesView);
     return this;
   }
 
@@ -304,6 +437,25 @@ public class AppBuilder {
       showTab(firstTab);
     }
     return application;
+  }
+
+  /**
+   * Returns every strategy the user can backtest, keyed by id, creating them on first use. Both
+   * strategy use cases share this one map. Adding a strategy means adding its factory here.
+   */
+  private Map<String, StrategyFactory> getStrategies() {
+    if (strategies == null) {
+      strategies = new LinkedHashMap<>();
+      for (StrategyFactory factory :
+          List.of(
+              new PairTradingStrategyFactory(),
+              new AfterHoursStrategyFactory(),
+              new MomentumStrategyFactory(),
+              new RandomStrategyFactory(new Random()))) {
+        strategies.put(factory.getId(), factory);
+      }
+    }
+    return strategies;
   }
 
   private void addTab(String key, String title, JComponent view) {

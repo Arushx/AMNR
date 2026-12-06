@@ -30,6 +30,8 @@
         <!-- Runs ONNX models on the CPU: FinBERT sentiment (Use Case 4) and the
             all-MiniLM-L6-v2 embeddings for semantic search. 1.23.2 is the newest
             version that still includes Intel Mac (osx-x64) support -->
+        <!-- Runs the local sentence-embedding model (all-MiniLM-L6-v2) for semantic search.
+             1.23.2 is the newest version that still includes Intel Mac (osx-x64) support. -->
         <dependency>
             <groupId>com.microsoft.onnxruntime</groupId>
             <artifactId>onnxruntime</artifactId>

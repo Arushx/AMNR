@@ -4,11 +4,14 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
+import javax.swing.JTextPane;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
 
 /**
  * A bordered box like a terminal pane: a 1px border, the panel background, an optional header
@@ -62,19 +65,31 @@ public class TuiPanel extends JPanel {
   }
 
   /**
-   * Creates a centred grey message for a panel with nothing to show yet.
+   * Creates a centred grey message for a panel with nothing to show yet. The message sits in the
+   * middle of whatever space the panel gives it.
    *
-   * @param text the message; may contain {@code <br>} line breaks
-   * @return the label
+   * @param text the message; may contain {@code \n} line breaks
+   * @return the component showing the message
    */
-  public static JLabel emptyState(String text) {
-    final JLabel label =
-        new JLabel("<html><div style='text-align:center'>" + text + "</div></html>",
-            SwingConstants.CENTER);
-    label.setFont(Theme.font(13f, false));
-    label.setForeground(Theme.MUTED);
-    label.setBorder(BorderFactory.createEmptyBorder(24, 16, 24, 16));
-    return label;
+  public static JComponent emptyState(String text) {
+    final JTextPane message = new JTextPane();
+    final SimpleAttributeSet centred = new SimpleAttributeSet();
+    StyleConstants.setAlignment(centred, StyleConstants.ALIGN_CENTER);
+    message.setParagraphAttributes(centred, false);
+    message.setText(text);
+    message.setEditable(false);
+    message.setFocusable(false);
+    message.setOpaque(false);
+    message.setBorder(BorderFactory.createEmptyBorder());
+    message.setFont(Theme.font(13f, false));
+    message.setForeground(Theme.MUTED);
+
+    // GridBagLayout centres its one child both ways at the child's preferred size.
+    final JPanel holder = new JPanel(new GridBagLayout());
+    holder.setOpaque(false);
+    holder.setBorder(BorderFactory.createEmptyBorder(24, 16, 24, 16));
+    holder.add(message);
+    return holder;
   }
 
   /**
@@ -104,18 +119,18 @@ public class TuiPanel extends JPanel {
    * Creates a small labelled metric: a grey label over a large value.
    *
    * @param label the caption, e.g. "Total return"
-   * @param value the value label, which callers keep to update
+   * @param value the value, usually a label, which callers keep to update
    * @param sub an optional grey line under the value, or null
    * @return the tile
    */
-  public static TuiPanel tile(String label, JLabel value, JLabel sub) {
+  public static TuiPanel tile(String label, JComponent value, JComponent sub) {
     final TuiPanel tile = new TuiPanel();
     final JPanel stack = new JPanel();
     stack.setOpaque(false);
     stack.setLayout(new javax.swing.BoxLayout(stack, javax.swing.BoxLayout.Y_AXIS));
     stack.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
     final JLabel caption = Theme.label(label, 12f, false, Theme.MUTED);
-    for (JLabel part : new JLabel[] {caption, value, sub}) {
+    for (JComponent part : new JComponent[] {caption, value, sub}) {
       if (part != null) {
         part.setAlignmentX(Component.LEFT_ALIGNMENT);
         stack.add(part);

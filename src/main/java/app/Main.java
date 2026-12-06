@@ -25,6 +25,9 @@ public class Main {
                   .addExplainMovementSection()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
+                  .addSelectStrategyUseCase()
+                  .addBacktestUseCase()
+                  .addStrategiesTab()
                   .build();
           application.pack();
           application.setLocationRelativeTo(null);

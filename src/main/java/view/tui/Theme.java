@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
@@ -187,6 +188,28 @@ public final class Theme {
     label.setFont(font(size, bold));
     label.setForeground(color);
     return label;
+  }
+
+  /**
+   * Creates read-only text in the app font that wraps between words to the width it is given, for
+   * text too long for one line. It looks like a label, but unlike a {@link JLabel} it wraps.
+   *
+   * @param text the text, shown as written
+   * @param size the point size
+   * @param color the text colour
+   * @return the text area
+   */
+  public static JTextArea paragraph(String text, float size, Color color) {
+    final JTextArea area = new JTextArea(text);
+    area.setLineWrap(true);
+    area.setWrapStyleWord(true);
+    area.setEditable(false);
+    area.setFocusable(false);
+    area.setOpaque(false);
+    area.setBorder(BorderFactory.createEmptyBorder());
+    area.setFont(font(size, false));
+    area.setForeground(color);
+    return area;
   }
 
   /**

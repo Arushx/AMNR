@@ -215,7 +215,8 @@ class BacktestInteractorTest {
     run(PairTradingStrategyFactory.ID, "KO", " ");
     assertEquals("Enter a ticker symbol for the reference stock.", presenter.error);
 
-    assertEquals(0, listingDataAccess.requests);
+    // The filled field is checked first (it may need suggestions), but no prices are fetched.
+    assertEquals(0, priceDataAccess.requests);
   }
 
   @Test
@@ -266,6 +267,22 @@ class BacktestInteractorTest {
 
     assertEquals(List.of("soft drink makers"), asked);
     assertEquals(List.of("PEP"), presenter.unknown.getSuggestedSymbols(1));
+  }
+
+  @Test
+  void descriptionGetsSuggestionsWhileAnotherFieldIsEmpty() {
+    interactor =
+        new BacktestInteractor(
+            byId(new PairTradingStrategyFactory()),
+            listingDataAccess,
+            priceDataAccess,
+            presenter,
+            (query, limit) -> List.of(new StockListing("PEP", "PepsiCo Inc", "")));
+
+    run(PairTradingStrategyFactory.ID, "soft drink makers", "");
+
+    assertEquals(List.of("PEP"), presenter.unknown.getSuggestedSymbols(0));
+    assertFalse(presenter.unknown.isUnknown(1));
   }
 
   @Test

@@ -97,29 +97,32 @@ public class BacktestInteractor implements BacktestInputBoundary {
       presenter.prepareFailView("Enter one ticker symbol for each stock.");
       return;
     }
-    for (int i = 0; i < tickers.size(); i++) {
-      if (tickers.get(i).isEmpty()) {
-        presenter.prepareFailView(
-            "Enter a ticker symbol for the " + labels.get(i).toLowerCase(Locale.ROOT) + ".");
-        return;
-      }
+    if (String.join("", tickers).isEmpty()) {
+      presenter.prepareFailView(
+          "Enter a ticker symbol for the " + labels.get(0).toLowerCase(Locale.ROOT) + ".");
+      return;
     }
-    if (new HashSet<>(tickers).size() != tickers.size()) {
+    final List<String> filled = new ArrayList<>(tickers);
+    filled.removeIf(String::isEmpty);
+    if (new HashSet<>(filled).size() != filled.size()) {
       presenter.prepareFailView("Choose different stocks.");
       return;
     }
 
     try {
       final List<StockListing> listings = lookUp(tickers);
-      if (listings.contains(null)) {
-        final List<Boolean> unknown = new ArrayList<>();
+      final List<Boolean> unknown = new ArrayList<>();
+      for (int i = 0; i < listings.size(); i++) {
+        // A filled field that isn't a symbol; an empty one is reported below instead.
+        unknown.add(!tickers.get(i).isEmpty() && listings.get(i) == null);
+      }
+      if (unknown.contains(true)) {
         final List<List<String>> suggestedSymbols = new ArrayList<>();
         final List<List<String>> suggestedNames = new ArrayList<>();
         for (int i = 0; i < listings.size(); i++) {
-          unknown.add(listings.get(i) == null);
           final List<String> symbols = new ArrayList<>();
           final List<String> names = new ArrayList<>();
-          if (listings.get(i) == null) {
+          if (unknown.get(i)) {
             final String text = inputData.getTickers().get(i).trim();
             for (StockListing match :
                 StockSuggestions.of(
@@ -136,6 +139,13 @@ public class BacktestInteractor implements BacktestInputBoundary {
             new BacktestUnknownSymbolOutputData(
                 tickers, unknown, suggestedSymbols, suggestedNames));
         return;
+      }
+      for (int i = 0; i < tickers.size(); i++) {
+        if (tickers.get(i).isEmpty()) {
+          presenter.prepareFailView(
+              "Enter a ticker symbol for the " + labels.get(i).toLowerCase(Locale.ROOT) + ".");
+          return;
+        }
       }
 
       final List<PriceHistory> histories = new ArrayList<>();

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import entity.PriceHistory;
 import entity.PricePoint;
+import entity.Quote;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -79,5 +80,23 @@ class CachingPriceHistoryDataAccessObjectTest {
     cache.getDailyHistory("AAPL");
 
     assertEquals(2, source.calls);
+  }
+
+  @Test
+  void quotesAreRememberedToo() throws StockDataUnavailableException {
+    final int[] calls = {0};
+    CachingPriceHistoryDataAccessObject cache =
+        new CachingPriceHistoryDataAccessObject(
+            new CountingSource(),
+            symbol -> {
+              calls[0]++;
+              return new Quote(symbol, 100, 1, 1, LocalDate.of(2026, 8, 3));
+            });
+
+    Quote first = cache.getQuote("AAPL");
+    Quote second = cache.getQuote(" aapl ");
+
+    assertEquals(1, calls[0]);
+    assertSame(first, second);
   }
 }

@@ -27,6 +27,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import view.tui.LineChart;
 import view.tui.ScatterChart;
+import view.tui.SuggestionMenu;
 import view.tui.Theme;
 import view.tui.TuiButton;
 import view.tui.TuiPanel;
@@ -84,6 +85,9 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
   // "unknown symbol" outline is removed.
   private final Border firstFieldBorder = firstField.getBorder();
   private final Border secondFieldBorder = secondField.getBorder();
+
+  /** Lists the stocks to pick from when a field held a name or description, not a symbol. */
+  private final SuggestionMenu suggestionsMenu = new SuggestionMenu();
 
   /** True while an analysis is running, so a second click or Enter doesn't start another. */
   private boolean running;
@@ -261,7 +265,8 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
 
   /** A bold ticker field with a coloured bar on its left matching that stock's chart colour. */
   private static JTextField tickerField(Color marker) {
-    final JTextField field = Theme.textField(8);
+    final JTextField field = Theme.textField(14);
+    field.setToolTipText(PairAnalysisViewModel.TICKER_TOOLTIP);
     field.setFont(Theme.font(14f, true));
     field.setBorder(
         BorderFactory.createCompoundBorder(
@@ -326,7 +331,23 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     errorLabel.setText(orBlank(viewModel.getError()));
     mark(firstField, firstHint, firstFieldBorder, viewModel.getFirstSymbolError());
     mark(secondField, secondHint, secondFieldBorder, viewModel.getSecondSymbolError());
+    // A field that held a company name or a description gets a list of stocks to pick from.
+    // Only one list shows at a time; after a pick the analysis runs again and shows the other.
+    if (!viewModel.getFirstSuggestionLabels().isEmpty()) {
+      suggestionsMenu.offer(
+          firstField,
+          viewModel.getFirstSuggestionLabels(),
+          viewModel.getFirstSuggestionSymbols(),
+          this::runAnalysis);
+    } else if (!viewModel.getSecondSuggestionLabels().isEmpty()) {
+      suggestionsMenu.offer(
+          secondField,
+          viewModel.getSecondSuggestionLabels(),
+          viewModel.getSecondSuggestionSymbols(),
+          this::runAnalysis);
+    }
   }
+
 
   /** Copies the chart series from the view model onto the three charts. */
   private void refreshCharts() {

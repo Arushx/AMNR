@@ -1,6 +1,9 @@
 package view;
 
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.price_alert.PriceAlertViewModel;
+import interface_adapter.price_alert.SetPriceTargetController;
+import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockState;
 import interface_adapter.search_stock.SearchStockViewModel;
@@ -12,8 +15,6 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -47,10 +48,11 @@ import view.tui.TuiPanel;
  * match shows its quote and price chart, several matches open a list to pick from.
  *
  * <p>The sidebar lists the logged-in user's saved stocks; clicking one shows it, and the detail
- * card's star button adds or removes the shown stock. The news explanation and price alerts are
- * laid out but empty until their use cases exist. The view only reads
- * {@link SearchStockViewModel}, {@link WatchlistViewModel} and {@link LoggedInViewModel}, and
- * calls the controllers.
+ * card's star button adds or removes the shown stock. The price alert panel
+ * ({@link PriceAlertPanel}) replays the shown stock against a target, which is drawn on the chart
+ * as a dashed line. The news explanation is laid out but empty until its use case exists. The view
+ * only reads {@link SearchStockViewModel}, {@link WatchlistViewModel}, {@link LoggedInViewModel}
+ * and {@link PriceAlertViewModel}, and calls the controllers.
  */
 public class WatchlistView extends JPanel
     implements SearchStockViewModelListener, PropertyChangeListener {
@@ -96,6 +98,7 @@ public class WatchlistView extends JPanel
   private final JLabel highLabel = Theme.label("", 12f, false, Theme.TEXT);
   private final JLabel lowLabel = Theme.label("", 12f, false, Theme.TEXT);
   private final LineChart chart = new LineChart(SearchStockViewModel.CHART_EMPTY);
+  private final PriceAlertPanel priceAlertPanel;
 
   /** The range button the user last chose; new searches show this range too. */
   private String selectedRange = SearchStockViewModel.DEFAULT_RANGE;
@@ -113,6 +116,9 @@ public class WatchlistView extends JPanel
    * @param watchlistViewModel the logged-in user's saved stocks
    * @param loggedInViewModel who is logged in; the watchlist reloads when it changes
    * @param logout called when the user presses LOG OUT
+   * @param setTargetController starts a price alert replay
+   * @param simulateController advances, pauses and resumes the replay
+   * @param priceAlertViewModel the replay to display
    */
   public WatchlistView(
       SearchStockController controller,
@@ -121,7 +127,10 @@ public class WatchlistView extends JPanel
       WatchlistController watchlistController,
       WatchlistViewModel watchlistViewModel,
       LoggedInViewModel loggedInViewModel,
-      Runnable logout) {
+      Runnable logout,
+      SetPriceTargetController setTargetController,
+      SimulatePriceController simulateController,
+      PriceAlertViewModel priceAlertViewModel) {
     super(new BorderLayout(16, 16));
     this.controller = controller;
     this.viewModel = viewModel;
@@ -132,6 +141,13 @@ public class WatchlistView extends JPanel
     viewModel.addListener(this);
     watchlistViewModel.addPropertyChangeListener(this);
     loggedInViewModel.addPropertyChangeListener(this);
+    priceAlertPanel =
+        new PriceAlertPanel(
+            setTargetController,
+            simulateController,
+            priceAlertViewModel,
+            () -> viewModel.getState().getSymbol(),
+            this::showAlertOnChart);
 
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -301,42 +317,12 @@ public class WatchlistView extends JPanel
         TuiPanel.emptyState(SearchStockViewModel.EXPLAIN_EMPTY_TEXT),
         BorderLayout.CENTER);
 
-    final TuiPanel alert = new TuiPanel(SearchStockViewModel.ALERT_TITLE, null);
-    final JPanel form = new JPanel(new GridBagLayout());
-    form.setOpaque(false);
-    form.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
-    final GridBagConstraints c = new GridBagConstraints();
-    c.gridx = 0;
-    c.fill = GridBagConstraints.HORIZONTAL;
-    c.weightx = 1;
-    c.insets = new java.awt.Insets(0, 0, 6, 0);
-    for (String caption : new String[] {
-        SearchStockViewModel.ALERT_ABOVE_CAPTION, SearchStockViewModel.ALERT_BELOW_CAPTION}) {
-      final JTextField field = Theme.textField(10);
-      field.setEnabled(false);
-      final JLabel label = Theme.label(caption, 12f, false, Theme.MUTED);
-      form.add(label, c);
-      form.add(field, c);
-    }
-    final TuiButton set =
-        new TuiButton(SearchStockViewModel.ALERT_BUTTON_LABEL, TuiButton.Style.PRIMARY);
-    set.setEnabled(false);
-    set.setToolTipText(SearchStockViewModel.ALERT_TOOLTIP);
-    c.insets = new java.awt.Insets(6, 0, 0, 0);
-    form.add(set, c);
-    alert.getContent().add(form, BorderLayout.CENTER);
-
-    final JPanel row = new JPanel(new GridBagLayout());
+    // The alert panel keeps a fixed width on the right; the explanation takes the rest.
+    final JPanel row = new JPanel(new BorderLayout(16, 0));
     row.setOpaque(false);
-    final GridBagConstraints rc = new GridBagConstraints();
-    rc.fill = GridBagConstraints.BOTH;
-    rc.weighty = 1;
-    rc.weightx = 2;
-    row.add(why, rc);
-    rc.weightx = 1;
-    rc.insets = new java.awt.Insets(0, 16, 0, 0);
-    row.add(alert, rc);
-    row.setPreferredSize(new Dimension(10, 230));
+    row.add(why, BorderLayout.CENTER);
+    row.add(priceAlertPanel, BorderLayout.EAST);
+    row.setPreferredSize(new Dimension(10, 270));
     return row;
   }
 
@@ -446,7 +432,23 @@ public class WatchlistView extends JPanel
         rangeChange, state.getRangeChangeText(), state.isRangeUp() ? Theme.UP : Theme.DOWN);
     highLabel.setText(state.getHighText());
     lowLabel.setText(state.getLowText());
+    priceAlertPanel.shownSymbolChanged();
+    showAlertOnChart();
     refreshWatchlist();
+  }
+
+  /**
+   * Draws the price alert on the chart, if the replay is on the shown stock: the target as a
+   * dashed line, and a dot on the day the replay has reached. The dot is placed by date, so it
+   * sits on the chart's own close for that day; it is left out if that day is outside the range.
+   */
+  private void showAlertOnChart() {
+    final SearchStockState state = viewModel.getState();
+    final Double target = priceAlertPanel.targetFor(state.getSymbol());
+    chart.setTargetLine(target, target == null ? "" : priceAlertPanel.targetTag());
+    final String day = priceAlertPanel.replayDayFor(state.getSymbol());
+    final int index = day == null ? -1 : state.getChartDateLabels().indexOf(day);
+    chart.setCursor(index, priceAlertPanel.replayDayTag(), priceAlertPanel.replayDayColour());
   }
 
   private void showMatches(List<String> labels, List<String> symbols) {

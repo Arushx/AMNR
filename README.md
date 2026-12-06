@@ -168,6 +168,12 @@ The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it
 
 - **Source:** [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) by Jeroen Bouma, MIT License (see `src/main/resources/stock_profiles_LICENSE.txt`).
 - **Changes:** kept only non-delisted US common stocks (removed preferred shares, warrants, units, rights and notes), kept the first sentences of each description (at most about 300 characters), and blanked the generic placeholder descriptions.
+
+**Search model (Use Case 7, no API key):** [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by sentence-transformers (Apache 2.0) turns each company profile and each search into 384 numbers that capture its meaning, so similar meanings get similar numbers.
+- **Files:** the quantized ONNX model, `onnx/model_qint8.onnx` (23 MB), and `vocab.txt`, pinned to commit `1110a24`. They are downloaded once to `data/models/all-MiniLM-L6-v2/` and checked against fixed SHA-256 checksums.
+- **First search:** the 5,875 profiles are turned into numbers once (about 16 seconds) and saved to `data/profile_vectors.bin` (8.8 MB). Later runs load that file in about a second, and each search takes about a tenth of a second.
+- **Runs locally** with ONNX Runtime: no account, key or rate limit, and it works offline after the first download. If the model can't run, the search falls back to keyword matching.
+- **Why this model:** on 18 test searches, the 5× bigger `all-mpnet-base-v2` found no more of the expected companies (40 vs 41 in the top 10), and took 110 MB to download and 67 s to build the index.
 ---
 ## Design Diagrams
 Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.

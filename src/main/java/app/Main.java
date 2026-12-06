@@ -29,6 +29,8 @@ public class Main {
                   .addExplainMovementSection()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
+                  .addRiskReportUseCase()
+                  .addRiskSubtab()
                   .addSelectStrategyUseCase()
                   .addBacktestUseCase()
                   .addStrategiesTab()

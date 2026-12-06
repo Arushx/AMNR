@@ -33,6 +33,8 @@ public class StrategiesViewModel {
   public static final List<String> STRATEGY_BUTTON_LABELS =
       List.of("PAIR TRADING", "AFTER-HOURS", "TREND", "RANDOM");
 
+  public static final String TICKER_TOOLTIP =
+      "A ticker, company name or description, e.g. KO, coca cola or big oil companies";
   public static final String RUN_BUTTON_LABEL = "▶ RUN BACKTEST";
   public static final String RUNNING_TEXT = "Running backtest…";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";

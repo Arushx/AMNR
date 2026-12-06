@@ -22,6 +22,8 @@ public class Main {
                   .addSearchStockUseCase()
                   .addPriceAlertUseCases()
                   .addWatchlistTab()
+                  .addExplainMovementUseCase()
+                  .addExplainMovementSection()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
                   .addSelectStrategyUseCase()

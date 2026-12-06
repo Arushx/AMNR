@@ -136,10 +136,6 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
   private void showStock(String ticker, Period range) {
     final Quote quote;
     final PriceHistory history;
-    // TODO Every date-range change on the Watchlist runs this again, re-fetching the quote and
-    //  the whole daily history (2 Alpha Vantage calls, of ~25 a day on the free tier). Wrap the
-    //  price-history data access in a caching DAO, like CachingNewsDataAccessObject, so a range
-    //  change reuses the history already fetched.
     try {
       quote = quoteDataAccess.getQuote(ticker);
       history = historyDataAccess.getDailyHistory(ticker);

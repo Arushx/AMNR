@@ -17,9 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -29,6 +27,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import view.tui.LineChart;
 import view.tui.ScatterChart;
+import view.tui.SuggestionMenu;
 import view.tui.Theme;
 import view.tui.TuiButton;
 import view.tui.TuiPanel;
@@ -88,7 +87,7 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
   private final Border secondFieldBorder = secondField.getBorder();
 
   /** Lists the stocks to pick from when a field held a name or description, not a symbol. */
-  private final JPopupMenu suggestionsMenu = new JPopupMenu();
+  private final SuggestionMenu suggestionsMenu = new SuggestionMenu();
 
   /** True while an analysis is running, so a second click or Enter doesn't start another. */
   private boolean running;
@@ -335,33 +334,20 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     // A field that held a company name or a description gets a list of stocks to pick from.
     // Only one list shows at a time; after a pick the analysis runs again and shows the other.
     if (!viewModel.getFirstSuggestionLabels().isEmpty()) {
-      showSuggestions(
-          firstField, viewModel.getFirstSuggestionLabels(), viewModel.getFirstSuggestionSymbols());
+      suggestionsMenu.offer(
+          firstField,
+          viewModel.getFirstSuggestionLabels(),
+          viewModel.getFirstSuggestionSymbols(),
+          this::runAnalysis);
     } else if (!viewModel.getSecondSuggestionLabels().isEmpty()) {
-      showSuggestions(
+      suggestionsMenu.offer(
           secondField,
           viewModel.getSecondSuggestionLabels(),
-          viewModel.getSecondSuggestionSymbols());
+          viewModel.getSecondSuggestionSymbols(),
+          this::runAnalysis);
     }
   }
 
-  /** Shows the suggested stocks under a field; picking one fills the field and runs again. */
-  private void showSuggestions(JTextField field, List<String> labels, List<String> symbols) {
-    suggestionsMenu.removeAll();
-    for (int i = 0; i < labels.size(); i++) {
-      final String symbol = symbols.get(i);
-      final JMenuItem item = new JMenuItem(labels.get(i));
-      item.setFont(Theme.font(13f, false));
-      item.addActionListener(event -> {
-        field.setText(symbol);
-        runAnalysis();
-      });
-      suggestionsMenu.add(item);
-    }
-    if (field.isShowing()) {
-      suggestionsMenu.show(field, 0, field.getHeight() + 2);
-    }
-  }
 
   /** Copies the chart series from the view model onto the three charts. */
   private void refreshCharts() {

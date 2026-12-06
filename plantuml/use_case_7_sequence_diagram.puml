@@ -1,5 +1,8 @@
 @startuml
-' Use Case 7: Semantic Search. Main scenario: the user searches "best selling oil stocks".
+' Use Case 7: Semantic Search. Main scenario: the user types "best selling oil stocks" into the
+' Watchlist search box. It is not a ticker or a company name, so Use Case 1's interactor asks for
+' related stocks through RelatedStockFinder, which StockRanker implements. This is the path the
+' running app takes; Use Case 7's own controller and presenter are not reached from any screen.
 ' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
 ' participants are "name: Type", new objects appear with "create", every solid arrow is a real
 ' method call from the code, and every dashed arrow is the value it returns.
@@ -11,37 +14,56 @@ skinparam sequenceMessageAlign center
 title Use Case 7: Semantic Search
 
 actor User
-participant "view: SemanticSearchView" as View
-participant "controller: SemanticSearchController" as Controller
-participant "interactor: SemanticSearchInteractor" as Interactor
-participant "ranker: StockRanker" as Ranker
+participant "view: WatchlistView" as View
+participant "controller: SearchStockController" as Controller
+participant "interactor: SearchStockInteractor" as Interactor
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "StockSuggestions" as Suggestions
+participant "relatedStockFinder: StockRanker" as Ranker
 participant "parser: SearchQueryParser" as Parser
 participant "profileDataAccess: ResourceStockProfileDataAccessObject" as Profiles
 participant "primaryMatcher: SemanticProfileMatcher" as Matcher
 participant "embedder: OnnxTextEmbedder" as Embedder
 participant "vectorStore: FileProfileVectorDataAccessObject" as Vectors
-participant "presenter: SemanticSearchPresenter" as Presenter
-participant "viewModel: SemanticSearchViewModel" as ViewModel
+participant "presenter: SearchStockPresenter" as Presenter
+participant "viewModel: SearchStockViewModel" as ViewModel
 
 User -> View: search for "best selling oil stocks"
-View -> Controller: execute("best selling oil stocks")
-
-create participant "inputData: SemanticSearchInputData" as Input
-Controller -> Input: SemanticSearchInputData("best selling oil stocks")
+note over View
+  runSearch starts a SwingWorker, so the
+  request runs off the Swing thread.
+end note
+View -> Controller: execute("best selling oil stocks", "1M")
+create participant "inputData: SearchStockInputData" as Input
+Controller -> Input: SearchStockInputData("best selling oil stocks", Period.ofMonths(1))
 Controller -> Interactor: execute(inputData)
 Interactor -> Input: getQuery()
 Input --> Interactor: "best selling oil stocks"
 
-Interactor -> Ranker: rank("best selling oil stocks", 10)
+Interactor -> Listings: getListings()
+Listings --> Interactor: listings
+create participant "directory: StockDirectory" as Directory
+Interactor -> Directory: StockDirectory(listings)
+note over Interactor
+  The text has spaces, so it can't be a ticker:
+  findBySymbol is skipped.
+end note
+Interactor -> Directory: searchByName("best selling oil stocks", 5)
+Directory --> Interactor: [] (no company name contains it)
 
+Interactor -> Suggestions: of([], relatedStockFinder, "best selling oil stocks", 5)
+note over Suggestions
+  Static method. No name matches,
+  so it asks the RelatedStockFinder.
+end note
+Suggestions -> Ranker: findRelated("best selling oil stocks", 5)
+Ranker -> Ranker: rank("best selling oil stocks", 5)
 Ranker -> Parser: parse("best selling oil stocks")
 create participant "parsed: ParsedQuery" as Parsed
 Parser -> Parsed: ParsedQuery("oil", LARGEST)
 Parser --> Ranker: parsed
-
 Ranker -> Profiles: getProfiles()
 Profiles --> Ranker: profiles
-
 Ranker -> Parsed: getTopic()
 Parsed --> Ranker: "oil"
 Ranker -> Matcher: score("oil", profiles)
@@ -58,7 +80,11 @@ note over Matcher
   saveVectors(key, vectors).)
 end note
 Matcher --> Ranker: scores
-
+note over Ranker
+  If the model can't run, embed throws
+  EmbeddingUnavailableException and the ranker
+  scores with fallbackMatcher: KeywordProfileMatcher.
+end note
 Ranker -> Parsed: getSortOrder()
 Parsed --> Ranker: LARGEST
 create participant "stock: RankedStock" as Stock
@@ -67,37 +93,40 @@ note over Ranker
   One RankedStock per profile with score > 0,
   sorted best first; then the close matches are
   re-sorted by size: sizeSortPool(matches) and
-  bySize(LARGEST).
+  bySize(LARGEST). The first 5 are kept.
 end note
 create participant "ranking: Ranking" as Ranking
 Ranker -> Ranking: Ranking(parsed, stocks, fallbackReason)
-Ranker --> Interactor: ranking
-
-Interactor -> Ranking: getStocks()
-Ranking --> Interactor: stocks
-note over Interactor
-  For each stock: getProfile(), then getSymbol(),
-  getName(), getIndustry(), getMarketCap().getLabel()
-  and getScore() fill the output lists.
+Ranker -> Ranking: getStocks()
+Ranking --> Ranker: stocks
+note over Ranker
+  Each RankedStock becomes a
+  StockListing(symbol, name, "").
 end note
-create participant "outputData: SemanticSearchOutputData" as Output
-Interactor -> Output: SemanticSearchOutputData(query, topic, sortOrder,\nsymbols, names, industries, sizes, scores, fallbackReason)
-Interactor -> Presenter: prepareSuccessView(outputData)
+Ranker --> Suggestions: listings
+Suggestions --> Interactor: matches
 
-create participant "state: SemanticSearchState" as State
-Presenter -> State: SemanticSearchState()
-Presenter -> Presenter: summary(outputData)
+create participant "matchesData: SearchStockMatchesOutputData" as Output
+Interactor -> Output: SearchStockMatchesOutputData(query, symbols, names, exchanges)
+Interactor -> Presenter: prepareMatchesView(matchesData)
+create participant "state: SearchStockState" as State
+Presenter -> State: SearchStockState()
 note over Presenter
-  Builds labels like "XOM  Exxon Mobil Corporation
-  · Oil, Gas & Fuels · Mega Cap" and calls setSummary,
-  setResultLabels, setResultSymbols, setError(null).
+  Builds labels like "XOM  Exxon Mobil Corporation"
+  and calls setMatchLabels, setMatchSymbols, setError(null).
 end note
 Presenter -> ViewModel: setState(state)
 Presenter -> ViewModel: notifyStateChanged()
 ViewModel -> View: stateChanged()
+note over View
+  SwingUtilities.invokeLater(this::refresh):
+  the screen is updated on the Swing thread.
+end note
 View -> ViewModel: getState()
 ViewModel --> View: state
-
-View --> User: show XOM, SHEL, CVX, COP, ...
-
+View --> User: show the five matching stocks to pick from
+note over User, View
+  Picking one searches its ticker:
+  Use Case 1 shows its price and chart.
+end note
 @enduml

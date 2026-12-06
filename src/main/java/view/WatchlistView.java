@@ -1,17 +1,23 @@
 package view;
 
+import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.price_alert.PriceAlertViewModel;
+import interface_adapter.price_alert.SetPriceTargetController;
+import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockState;
 import interface_adapter.search_stock.SearchStockViewModel;
 import interface_adapter.search_stock.SearchStockViewModelListener;
+import interface_adapter.watchlist.WatchlistController;
+import interface_adapter.watchlist.WatchlistViewModel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.event.KeyEvent;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +31,10 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import view.tui.LineChart;
@@ -39,11 +47,15 @@ import view.tui.TuiPanel;
  * Tab 1: the watchlist and stock search. The user types a ticker or company name; a single
  * match shows its quote and price chart, several matches open a list to pick from.
  *
- * <p>The watchlist, the news explanation and price alerts are laid out but empty until their
- * use cases exist. The view only reads {@link SearchStockViewModel} and calls
- * {@link SearchStockController}.
+ * <p>The sidebar lists the logged-in user's saved stocks; clicking one shows it, and the detail
+ * card's star button adds or removes the shown stock. The price alert panel
+ * ({@link PriceAlertPanel}) replays the shown stock against a target, which is drawn on the chart
+ * as a dashed line. The news explanation is laid out but empty until its use case exists. The view
+ * only reads {@link SearchStockViewModel}, {@link WatchlistViewModel}, {@link LoggedInViewModel}
+ * and {@link PriceAlertViewModel}, and calls the controllers.
  */
-public class WatchlistView extends JPanel implements SearchStockViewModelListener {
+public class WatchlistView extends JPanel
+    implements SearchStockViewModelListener, PropertyChangeListener {
 
   /** The card name of this tab. */
   public static final String VIEW_NAME = "watchlist";
@@ -54,6 +66,19 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
   private final SearchStockController controller;
   private final SearchStockViewModel viewModel;
   private final Consumer<String> openInResearch;
+  private final WatchlistController watchlistController;
+  private final WatchlistViewModel watchlistViewModel;
+  private final LoggedInViewModel loggedInViewModel;
+
+  private final JLabel watchlistCount = Theme.label("", 12f, false, Theme.MUTED);
+  private final CardLayout watchlistCards = new CardLayout();
+  private final JPanel watchlistBody = new JPanel(watchlistCards);
+  private final JPanel watchlistRows = new JPanel();
+  private final JLabel watchlistMessage =
+      Theme.label(WatchlistViewModel.NO_MESSAGE, 12f, false, Theme.MUTED);
+  private final JLabel signedInLabel = Theme.label("", 12f, false, Theme.MUTED);
+  private final TuiButton watchButton =
+      new TuiButton(WatchlistViewModel.ADD_LABEL, TuiButton.Style.GHOST);
 
   private final JTextField searchField = new JTextField();
   private final JPanel searchBox = new JPanel(new BorderLayout(10, 0));
@@ -73,6 +98,7 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
   private final JLabel highLabel = Theme.label("", 12f, false, Theme.TEXT);
   private final JLabel lowLabel = Theme.label("", 12f, false, Theme.TEXT);
   private final LineChart chart = new LineChart(SearchStockViewModel.CHART_EMPTY);
+  private final PriceAlertPanel priceAlertPanel;
 
   /** The range button the user last chose; new searches show this range too. */
   private String selectedRange = SearchStockViewModel.DEFAULT_RANGE;
@@ -86,20 +112,46 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
    * @param controller starts a stock search
    * @param viewModel the search result to display
    * @param openInResearch called with a ticker when the user wants to compare it in Research
+   * @param watchlistController adds, removes and loads saved stocks
+   * @param watchlistViewModel the logged-in user's saved stocks
+   * @param loggedInViewModel who is logged in; the watchlist reloads when it changes
+   * @param logout called when the user presses LOG OUT
+   * @param setTargetController starts a price alert replay
+   * @param simulateController advances, pauses and resumes the replay
+   * @param priceAlertViewModel the replay to display
    */
   public WatchlistView(
       SearchStockController controller,
       SearchStockViewModel viewModel,
-      Consumer<String> openInResearch) {
+      Consumer<String> openInResearch,
+      WatchlistController watchlistController,
+      WatchlistViewModel watchlistViewModel,
+      LoggedInViewModel loggedInViewModel,
+      Runnable logout,
+      SetPriceTargetController setTargetController,
+      SimulatePriceController simulateController,
+      PriceAlertViewModel priceAlertViewModel) {
     super(new BorderLayout(16, 16));
     this.controller = controller;
     this.viewModel = viewModel;
     this.openInResearch = openInResearch;
+    this.watchlistController = watchlistController;
+    this.watchlistViewModel = watchlistViewModel;
+    this.loggedInViewModel = loggedInViewModel;
     viewModel.addListener(this);
+    watchlistViewModel.addPropertyChangeListener(this);
+    loggedInViewModel.addPropertyChangeListener(this);
+    priceAlertPanel =
+        new PriceAlertPanel(
+            setTargetController,
+            simulateController,
+            priceAlertViewModel,
+            () -> viewModel.getState().getSymbol(),
+            this::showAlertOnChart);
 
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-    add(buildWatchlist(), BorderLayout.WEST);
+    add(buildWatchlist(logout), BorderLayout.WEST);
 
     final JPanel main = new JPanel(new BorderLayout(0, 16));
     main.setOpaque(false);
@@ -111,14 +163,44 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
     bindSlashToSearch();
   }
 
-  private JComponent buildWatchlist() {
-    final TuiPanel panel =
-        new TuiPanel(
-            SearchStockViewModel.WATCHLIST_TITLE,
-            Theme.label(SearchStockViewModel.WATCHLIST_COUNT_TEXT, 12f, false, Theme.MUTED));
-    panel.getContent().add(
-        TuiPanel.emptyState(SearchStockViewModel.WATCHLIST_EMPTY_TEXT),
-        BorderLayout.NORTH);
+  private JComponent buildWatchlist(Runnable logout) {
+    final TuiPanel panel = new TuiPanel(WatchlistViewModel.TITLE, watchlistCount);
+    watchlistCount.setText(watchlistViewModel.getCountText());
+
+    final JPanel empty = new JPanel(new BorderLayout());
+    empty.setOpaque(false);
+    empty.add(TuiPanel.emptyState(WatchlistViewModel.EMPTY_TEXT), BorderLayout.NORTH);
+    watchlistRows.setOpaque(false);
+    watchlistRows.setLayout(new BoxLayout(watchlistRows, BoxLayout.Y_AXIS));
+    final JPanel rowsHolder = new JPanel(new BorderLayout());
+    rowsHolder.setOpaque(false);
+    rowsHolder.add(watchlistRows, BorderLayout.NORTH);
+    final JScrollPane scroll = new JScrollPane(rowsHolder);
+    scroll.setOpaque(false);
+    scroll.getViewport().setOpaque(false);
+    scroll.setBorder(BorderFactory.createEmptyBorder());
+    watchlistBody.setOpaque(false);
+    watchlistBody.add(empty, CARD_EMPTY);
+    watchlistBody.add(scroll, CARD_STOCK);
+    panel.getContent().add(watchlistBody, BorderLayout.CENTER);
+
+    final TuiButton logoutButton =
+        new TuiButton(WatchlistViewModel.LOGOUT_LABEL, TuiButton.Style.GHOST);
+    logoutButton.addActionListener(event -> logout.run());
+    final JPanel account = new JPanel(new BorderLayout(8, 0));
+    account.setOpaque(false);
+    account.add(signedInLabel, BorderLayout.CENTER);
+    account.add(logoutButton, BorderLayout.EAST);
+    final JPanel footer = new JPanel(new BorderLayout(0, 8));
+    footer.setOpaque(false);
+    footer.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER),
+            BorderFactory.createEmptyBorder(10, 16, 12, 16)));
+    footer.add(watchlistMessage, BorderLayout.NORTH);
+    footer.add(account, BorderLayout.CENTER);
+    panel.getContent().add(footer, BorderLayout.SOUTH);
+
     panel.setPreferredSize(new Dimension(300, 10));
     return panel;
   }
@@ -174,14 +256,12 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
       quote.add(Box.createVerticalStrut(4));
     }
 
-    final TuiButton addToWatchlist =
-        new TuiButton(SearchStockViewModel.ADD_TO_WATCHLIST_LABEL, TuiButton.Style.GHOST);
-    addToWatchlist.setEnabled(false);
-    addToWatchlist.setToolTipText(SearchStockViewModel.ADD_TO_WATCHLIST_TOOLTIP);
+    watchButton.setToolTipText(WatchlistViewModel.ADD_TOOLTIP);
+    watchButton.addActionListener(event -> toggleWatched());
     final TuiButton compare =
         new TuiButton(SearchStockViewModel.COMPARE_LABEL, TuiButton.Style.GHOST);
     compare.addActionListener(event -> openInResearch.accept(symbolLabel.getText()));
-    final JPanel actions = TuiPanel.row(8, addToWatchlist, compare);
+    final JPanel actions = TuiPanel.row(8, watchButton, compare);
     final JPanel actionsHolder = new JPanel(new BorderLayout());
     actionsHolder.setOpaque(false);
     actionsHolder.add(actions, BorderLayout.SOUTH);
@@ -237,42 +317,12 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
         TuiPanel.emptyState(SearchStockViewModel.EXPLAIN_EMPTY_TEXT),
         BorderLayout.CENTER);
 
-    final TuiPanel alert = new TuiPanel(SearchStockViewModel.ALERT_TITLE, null);
-    final JPanel form = new JPanel(new GridBagLayout());
-    form.setOpaque(false);
-    form.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
-    final GridBagConstraints c = new GridBagConstraints();
-    c.gridx = 0;
-    c.fill = GridBagConstraints.HORIZONTAL;
-    c.weightx = 1;
-    c.insets = new java.awt.Insets(0, 0, 6, 0);
-    for (String caption : new String[] {
-        SearchStockViewModel.ALERT_ABOVE_CAPTION, SearchStockViewModel.ALERT_BELOW_CAPTION}) {
-      final JTextField field = Theme.textField(10);
-      field.setEnabled(false);
-      final JLabel label = Theme.label(caption, 12f, false, Theme.MUTED);
-      form.add(label, c);
-      form.add(field, c);
-    }
-    final TuiButton set =
-        new TuiButton(SearchStockViewModel.ALERT_BUTTON_LABEL, TuiButton.Style.PRIMARY);
-    set.setEnabled(false);
-    set.setToolTipText(SearchStockViewModel.ALERT_TOOLTIP);
-    c.insets = new java.awt.Insets(6, 0, 0, 0);
-    form.add(set, c);
-    alert.getContent().add(form, BorderLayout.CENTER);
-
-    final JPanel row = new JPanel(new GridBagLayout());
+    // The alert panel keeps a fixed width on the right; the explanation takes the rest.
+    final JPanel row = new JPanel(new BorderLayout(16, 0));
     row.setOpaque(false);
-    final GridBagConstraints rc = new GridBagConstraints();
-    rc.fill = GridBagConstraints.BOTH;
-    rc.weighty = 1;
-    rc.weightx = 2;
-    row.add(why, rc);
-    rc.weightx = 1;
-    rc.insets = new java.awt.Insets(0, 16, 0, 0);
-    row.add(alert, rc);
-    row.setPreferredSize(new Dimension(10, 230));
+    row.add(why, BorderLayout.CENTER);
+    row.add(priceAlertPanel, BorderLayout.EAST);
+    row.setPreferredSize(new Dimension(10, 270));
     return row;
   }
 
@@ -382,6 +432,23 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
         rangeChange, state.getRangeChangeText(), state.isRangeUp() ? Theme.UP : Theme.DOWN);
     highLabel.setText(state.getHighText());
     lowLabel.setText(state.getLowText());
+    priceAlertPanel.shownSymbolChanged();
+    showAlertOnChart();
+    refreshWatchlist();
+  }
+
+  /**
+   * Draws the price alert on the chart, if the replay is on the shown stock: the target as a
+   * dashed line, and a dot on the day the replay has reached. The dot is placed by date, so it
+   * sits on the chart's own close for that day; it is left out if that day is outside the range.
+   */
+  private void showAlertOnChart() {
+    final SearchStockState state = viewModel.getState();
+    final Double target = priceAlertPanel.targetFor(state.getSymbol());
+    chart.setTargetLine(target, target == null ? "" : priceAlertPanel.targetTag());
+    final String day = priceAlertPanel.replayDayFor(state.getSymbol());
+    final int index = day == null ? -1 : state.getChartDateLabels().indexOf(day);
+    chart.setCursor(index, priceAlertPanel.replayDayTag(), priceAlertPanel.replayDayColour());
   }
 
   private void showMatches(List<String> labels, List<String> symbols) {
@@ -398,6 +465,93 @@ public class WatchlistView extends JPanel implements SearchStockViewModelListene
       matchesMenu.add(item);
     }
     matchesMenu.show(searchBox, 0, searchBox.getHeight() + 2);
+  }
+
+  /** Adds the shown stock to the watchlist, or removes it if it is already saved. */
+  private void toggleWatched() {
+    final String symbol = viewModel.getState().getSymbol();
+    if (symbol.isEmpty()) {
+      return;
+    }
+    final String username = loggedInViewModel.getUsername();
+    if (watchlistViewModel.getSymbols().contains(symbol)) {
+      watchlistController.remove(username, symbol);
+    } else {
+      watchlistController.add(username, symbol);
+    }
+  }
+
+  @Override
+  public void propertyChange(PropertyChangeEvent event) {
+    // Run later, so a login finishes before the watchlist use case starts.
+    if (event.getSource() == loggedInViewModel) {
+      SwingUtilities.invokeLater(this::userChanged);
+    } else {
+      SwingUtilities.invokeLater(this::refreshWatchlist);
+    }
+  }
+
+  /** Shows who is logged in and loads their saved stocks. */
+  private void userChanged() {
+    final String username = loggedInViewModel.getUsername();
+    signedInLabel.setText(
+        username.isEmpty() ? "" : WatchlistViewModel.SIGNED_IN_PREFIX + username);
+    if (!username.isEmpty()) {
+      watchlistController.view(username);
+    }
+  }
+
+  /** Copies the watchlist view model onto the sidebar and the star button. */
+  private void refreshWatchlist() {
+    final List<String> symbols = watchlistViewModel.getSymbols();
+    final String shown = viewModel.getState().getSymbol();
+    watchlistCount.setText(watchlistViewModel.getCountText());
+    watchlistRows.removeAll();
+    for (String symbol : symbols) {
+      watchlistRows.add(watchlistRow(symbol, symbol.equals(shown)));
+    }
+    watchlistCards.show(watchlistBody, symbols.isEmpty() ? CARD_EMPTY : CARD_STOCK);
+    watchlistRows.revalidate();
+    watchlistRows.repaint();
+
+    if (watchlistViewModel.getError() != null) {
+      TuiPanel.show(watchlistMessage, watchlistViewModel.getError(), Theme.DOWN);
+    } else if (watchlistViewModel.getMessage() != null) {
+      TuiPanel.show(watchlistMessage, watchlistViewModel.getMessage(), Theme.MUTED);
+    } else {
+      TuiPanel.show(watchlistMessage, WatchlistViewModel.NO_MESSAGE, Theme.MUTED);
+    }
+
+    final boolean saved = symbols.contains(shown);
+    watchButton.setText(
+        saved ? WatchlistViewModel.REMOVE_FROM_LABEL : WatchlistViewModel.ADD_LABEL);
+    watchButton.setToolTipText(
+        saved ? WatchlistViewModel.REMOVE_FROM_TOOLTIP : WatchlistViewModel.ADD_TOOLTIP);
+  }
+
+  /** One sidebar row: the ticker, which shows the stock, and a remove button. */
+  private JComponent watchlistRow(String symbol, boolean shown) {
+    final TuiButton open = new TuiButton(symbol, TuiButton.Style.PLAIN);
+    open.setHorizontalAlignment(SwingConstants.LEFT);
+    open.setActive(shown);
+    open.setToolTipText(WatchlistViewModel.OPEN_TOOLTIP);
+    open.addActionListener(event -> {
+      searchField.setText(symbol);
+      runSearch(symbol);
+    });
+    final TuiButton remove =
+        new TuiButton(WatchlistViewModel.REMOVE_LABEL, TuiButton.Style.PLAIN);
+    remove.setToolTipText(WatchlistViewModel.REMOVE_TOOLTIP);
+    remove.addActionListener(
+        event -> watchlistController.remove(loggedInViewModel.getUsername(), symbol));
+
+    final JPanel row = new JPanel(new BorderLayout());
+    row.setOpaque(false);
+    row.setAlignmentX(Component.LEFT_ALIGNMENT);
+    row.add(open, BorderLayout.CENTER);
+    row.add(remove, BorderLayout.EAST);
+    row.setMaximumSize(new Dimension(Integer.MAX_VALUE, open.getPreferredSize().height));
+    return row;
   }
 
   /**

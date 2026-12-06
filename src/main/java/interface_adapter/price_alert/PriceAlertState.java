@@ -13,6 +13,7 @@ public class PriceAlertState {
   private String targetText = "";
   private String dayText = "";
   private String dateText = "";
+  private String chartDateText = "";
   private String closeText = "";
   private String rangeText = "";
   private String statusText = "";
@@ -63,6 +64,20 @@ public class PriceAlertState {
 
   public void setDateText(String dateText) {
     this.dateText = dateText;
+  }
+
+  /**
+   * Returns the replay's day in the same form as the search chart's date labels, e.g.
+   * "05 AUG 2026", so the view can find that day on the chart.
+   *
+   * @return the day as a chart label
+   */
+  public String getChartDateText() {
+    return chartDateText;
+  }
+
+  public void setChartDateText(String chartDateText) {
+    this.chartDateText = chartDateText;
   }
 
   /**

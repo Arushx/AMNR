@@ -21,6 +21,8 @@ public class Main {
               new AppBuilder()
                   .addSearchStockUseCase()
                   .addWatchlistTab()
+                  .addExplainMovementUseCase()
+                  .addExplainMovementSection()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
                   .addSelectStrategyUseCase()

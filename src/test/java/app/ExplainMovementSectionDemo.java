@@ -3,9 +3,12 @@ package app;
 import interface_adapter.explain_movement.ExplainMovementController;
 import interface_adapter.explain_movement.ExplainMovementPresenter;
 import interface_adapter.explain_movement.ExplainMovementViewModel;
+import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockState;
 import interface_adapter.search_stock.SearchStockViewModel;
+import interface_adapter.watchlist.WatchlistController;
+import interface_adapter.watchlist.WatchlistViewModel;
 import java.awt.Dimension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,6 +18,8 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import use_case.explain_movement.ExplainMovementOutputData;
+import use_case.watchlist.WatchlistInputBoundary;
+import use_case.watchlist.WatchlistInputData;
 import view.ExplainMovementSection;
 import view.WatchlistView;
 import view.tui.Theme;
@@ -25,6 +30,19 @@ import view.tui.Theme;
  * the fake use case answers after one second with a made-up company "ACME".
  */
 public final class ExplainMovementSectionDemo {
+
+  /** The demo has no logged-in user, so the watchlist use case is never needed. */
+  private static final WatchlistInputBoundary NO_WATCHLIST =
+      new WatchlistInputBoundary() {
+        @Override
+        public void add(WatchlistInputData inputData) {}
+
+        @Override
+        public void remove(WatchlistInputData inputData) {}
+
+        @Override
+        public void view(WatchlistInputData inputData) {}
+      };
 
   private ExplainMovementSectionDemo() {}
 
@@ -41,7 +59,14 @@ public final class ExplainMovementSectionDemo {
     Theme.install();
     final SearchStockViewModel searchViewModel = new SearchStockViewModel();
     final WatchlistView watchlist =
-        new WatchlistView(new SearchStockController(input -> { }), searchViewModel, t -> { });
+        new WatchlistView(
+            new SearchStockController(input -> { }),
+            searchViewModel,
+            t -> { },
+            new WatchlistController(NO_WATCHLIST),
+            new WatchlistViewModel(),
+            new LoggedInViewModel(),
+            () -> { });
 
     final ExplainMovementViewModel viewModel = new ExplainMovementViewModel();
     final ExplainMovementPresenter presenter = new ExplainMovementPresenter(viewModel);

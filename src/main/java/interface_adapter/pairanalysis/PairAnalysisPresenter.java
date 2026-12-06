@@ -56,6 +56,8 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
         outputData.getSpreadScores(),
         outputData.getFirstReturns(),
         outputData.getSecondReturns());
+    viewModel.setFirstSuggestions(List.of(), List.of());
+    viewModel.setSecondSuggestions(List.of(), List.of());
     viewModel.setError(null);
     viewModel.setFirstSymbolError(null);
     viewModel.setSecondSymbolError(null);
@@ -67,9 +69,21 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
     clearResult();
     viewModel.setError(null);
     viewModel.setFirstSymbolError(
-        outputData.isFirstUnknown() ? unknownSymbolMessage(outputData.getFirstSymbol()) : null);
+        outputData.isFirstUnknown()
+            ? unknownSymbolMessage(
+                outputData.getFirstSymbol(), !outputData.getFirstSuggestedSymbols().isEmpty())
+            : null);
     viewModel.setSecondSymbolError(
-        outputData.isSecondUnknown() ? unknownSymbolMessage(outputData.getSecondSymbol()) : null);
+        outputData.isSecondUnknown()
+            ? unknownSymbolMessage(
+                outputData.getSecondSymbol(), !outputData.getSecondSuggestedSymbols().isEmpty())
+            : null);
+    viewModel.setFirstSuggestions(
+        labels(outputData.getFirstSuggestedSymbols(), outputData.getFirstSuggestedNames()),
+        outputData.getFirstSuggestedSymbols());
+    viewModel.setSecondSuggestions(
+        labels(outputData.getSecondSuggestedSymbols(), outputData.getSecondSuggestedNames()),
+        outputData.getSecondSuggestedSymbols());
     viewModel.firePropertyChanged();
   }
 
@@ -84,6 +98,8 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
 
   /** Clears the previous result so it isn't mistaken for the answer to a request that failed. */
   private void clearResult() {
+    viewModel.setFirstSuggestions(List.of(), List.of());
+    viewModel.setSecondSuggestions(List.of(), List.of());
     viewModel.setPairText("");
     viewModel.setCorrelationText("");
     viewModel.setDetailText("");
@@ -99,7 +115,17 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
     return ticker + " (" + name + ")";
   }
 
-  private static String unknownSymbolMessage(String symbol) {
-    return "No stock with symbol \"" + symbol + "\"";
+  private static String unknownSymbolMessage(String symbol, boolean hasSuggestions) {
+    final String message = "No stock with symbol \"" + symbol + "\"";
+    return hasSuggestions ? message + ". Pick one from the list." : message;
+  }
+
+  /** Formats each suggestion as "KO  Coca-Cola Co". */
+  private static List<String> labels(List<String> symbols, List<String> names) {
+    final List<String> labels = new ArrayList<>();
+    for (int i = 0; i < symbols.size(); i++) {
+      labels.add(symbols.get(i) + "  " + names.get(i));
+    }
+    return labels;
   }
 }

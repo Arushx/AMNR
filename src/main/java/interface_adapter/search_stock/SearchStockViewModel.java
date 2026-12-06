@@ -20,7 +20,7 @@ public class SearchStockViewModel {
 
   // Search
   public static final String SEARCH_TOOLTIP =
-      "Search by ticker or company name, e.g. AAPL or Coca-Cola";
+      "Search by ticker, company name or description, e.g. AAPL, Coca-Cola or oil stocks";
   public static final String SEARCH_KEY_HINT = " ENTER ";
   public static final String SEARCHING_TEXT = "Searching…";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";
@@ -29,7 +29,7 @@ public class SearchStockViewModel {
 
   // Stock detail
   public static final String DETAIL_EMPTY_TEXT =
-      "Search for a stock by ticker or company name.<br>"
+      "Search for a stock by ticker or company name, or describe one, like \"biggest banks\".\n"
           + "Its latest quote and price history appear here.";
   public static final String COMPARE_LABEL = "COMPARE IN RESEARCH";
   public static final String RANGE_CHANGE_CAPTION = "RANGE";
@@ -40,7 +40,7 @@ public class SearchStockViewModel {
   // Explain movement panel, not built yet
   public static final String EXPLAIN_TITLE = "Why did it move?";
   public static final String EXPLAIN_EMPTY_TEXT =
-      "News explanations for peaks and dips arrive<br>with the Explain Movement use case.";
+      "News explanations for peaks and dips arrive\nwith the Explain Movement use case.";
 
   // Price alert panel, not built yet
   public static final String ALERT_TITLE = "Price alert";

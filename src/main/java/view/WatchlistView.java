@@ -100,6 +100,8 @@ public class WatchlistView extends JPanel
   /** The range button the user last chose; new searches show this range too. */
   private String selectedRange = SearchStockViewModel.DEFAULT_RANGE;
   private boolean running;
+  /** The "Why did it move?" box, kept so another use case can fill it (setExplainContent). */
+  private TuiPanel explainBox;
 
   /**
    * Creates the tab and registers it with its view model.
@@ -294,6 +296,7 @@ public class WatchlistView extends JPanel
 
   private JComponent buildBottomRow() {
     final TuiPanel why = new TuiPanel(SearchStockViewModel.EXPLAIN_TITLE, null);
+    explainBox = why;
     why.getContent().add(
         TuiPanel.emptyState(SearchStockViewModel.EXPLAIN_EMPTY_TEXT),
         BorderLayout.CENTER);
@@ -547,5 +550,28 @@ public class WatchlistView extends JPanel
     row.add(remove, BorderLayout.EAST);
     row.setMaximumSize(new Dimension(Integer.MAX_VALUE, open.getPreferredSize().height));
     return row;
+  }
+
+  /**
+   * Puts content in the "Why did it move?" box in place of its placeholder text, e.g. the
+   * explain-movement section. Until this is called, the box shows the placeholder as before.
+   *
+   * @param content what the box should show
+   */
+  public void setExplainContent(JComponent content) {
+    explainBox.getContent().removeAll();
+    explainBox.getContent().add(content, BorderLayout.CENTER);
+    explainBox.revalidate();
+    explainBox.repaint();
+  }
+
+  /**
+   * Returns the range button currently chosen, e.g. "1M", so other parts of the tab can use the
+   * same range as the chart.
+   *
+   * @return the chosen range's label
+   */
+  public String getSelectedRange() {
+    return selectedRange;
   }
 }

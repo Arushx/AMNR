@@ -24,8 +24,13 @@ public class Main {
                   .addSearchStockUseCase()
                   .addWatchlistUseCase()
                   .addWatchlistTab()
+                  .addExplainMovementUseCase()
+                  .addExplainMovementSection()
                   .addPairAnalysisUseCase()
                   .addResearchTab()
+                  .addSelectStrategyUseCase()
+                  .addBacktestUseCase()
+                  .addStrategiesTab()
                   .build();
           application.pack();
           application.setLocationRelativeTo(null);

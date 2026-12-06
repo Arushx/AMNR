@@ -18,6 +18,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -26,6 +27,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import view.tui.LineChart;
 import view.tui.ScatterChart;
+import view.tui.SuggestionMenu;
 import view.tui.Theme;
 import view.tui.TuiButton;
 import view.tui.TuiPanel;
@@ -65,7 +67,8 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
       Theme.label(PairAnalysisViewModel.NO_VALUE, 32f, false, Theme.TEXT);
   private final JLabel pairLabel =
       Theme.label(PairAnalysisViewModel.NO_VALUE, 14f, true, Theme.TEXT);
-  private final JLabel detailLabel = wrapping();
+  private final JTextArea detailText =
+      Theme.paragraph(PairAnalysisViewModel.NO_VALUE, 13f, Theme.TEXT);
   private final JLabel errorLabel = Theme.label(BLANK, 13f, false, Theme.DOWN);
 
   // Charts and their captions. Each chart shows its empty message until a result arrives.
@@ -82,6 +85,9 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
   // "unknown symbol" outline is removed.
   private final Border firstFieldBorder = firstField.getBorder();
   private final Border secondFieldBorder = secondField.getBorder();
+
+  /** Lists the stocks to pick from when a field held a name or description, not a symbol. */
+  private final SuggestionMenu suggestionsMenu = new SuggestionMenu();
 
   /** True while an analysis is running, so a second click or Enter doesn't start another. */
   private boolean running;
@@ -164,7 +170,7 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     tiles.add(TuiPanel.tile(PairAnalysisViewModel.CORRELATION_LABEL, correlationLabel, null));
 
     tiles.add(TuiPanel.tile(PairAnalysisViewModel.PAIR_LABEL, pairLabel, null));
-    tiles.add(TuiPanel.tile(PairAnalysisViewModel.DETAIL_LABEL, detailLabel, null));
+    tiles.add(TuiPanel.tile(PairAnalysisViewModel.DETAIL_LABEL, detailText, null));
     return tiles;
   }
 
@@ -259,7 +265,8 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
 
   /** A bold ticker field with a coloured bar on its left matching that stock's chart colour. */
   private static JTextField tickerField(Color marker) {
-    final JTextField field = Theme.textField(8);
+    final JTextField field = Theme.textField(14);
+    field.setToolTipText(PairAnalysisViewModel.TICKER_TOOLTIP);
     field.setFont(Theme.font(14f, true));
     field.setBorder(
         BorderFactory.createCompoundBorder(
@@ -271,13 +278,6 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
   /** The small red line under a ticker field that says the symbol is unknown. */
   private static JLabel hintLabel() {
     return Theme.label(BLANK, 11f, false, Theme.DOWN);
-  }
-
-  /** A label with a fixed size, so long detail text wraps instead of widening the tile. */
-  private static JLabel wrapping() {
-    final JLabel label = Theme.label(PairAnalysisViewModel.NO_VALUE, 13f, false, Theme.TEXT);
-    label.setPreferredSize(new Dimension(260, 40));
-    return label;
   }
 
   /** Runs the use case off the Swing thread, since it may wait on network requests. */
@@ -322,17 +322,32 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
 
   /** Copies the view model onto the screen. */
   private void refresh() {
-    // Result tiles show "—" while there is no result; the detail text is wrapped in <html> so it
-    // can break onto a second line.
+    // Result tiles show "—" while there is no result.
     pairLabel.setText(orDash(viewModel.getPairText()));
     correlationLabel.setText(orDash(viewModel.getCorrelationText()));
-    detailLabel.setText("<html>" + orDash(viewModel.getDetailText()) + "</html>");
+    detailText.setText(orDash(viewModel.getDetailText()));
     refreshCharts();
     // Errors: one for the request as a whole, and one per ticker field for an unknown symbol.
     errorLabel.setText(orBlank(viewModel.getError()));
     mark(firstField, firstHint, firstFieldBorder, viewModel.getFirstSymbolError());
     mark(secondField, secondHint, secondFieldBorder, viewModel.getSecondSymbolError());
+    // A field that held a company name or a description gets a list of stocks to pick from.
+    // Only one list shows at a time; after a pick the analysis runs again and shows the other.
+    if (!viewModel.getFirstSuggestionLabels().isEmpty()) {
+      suggestionsMenu.offer(
+          firstField,
+          viewModel.getFirstSuggestionLabels(),
+          viewModel.getFirstSuggestionSymbols(),
+          this::runAnalysis);
+    } else if (!viewModel.getSecondSuggestionLabels().isEmpty()) {
+      suggestionsMenu.offer(
+          secondField,
+          viewModel.getSecondSuggestionLabels(),
+          viewModel.getSecondSuggestionSymbols(),
+          this::runAnalysis);
+    }
   }
+
 
   /** Copies the chart series from the view model onto the three charts. */
   private void refreshCharts() {

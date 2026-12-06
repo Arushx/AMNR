@@ -3,12 +3,13 @@ package interface_adapter.explain_movement;
 import interface_adapter.ViewModel;
 
 /**
- * What the "Why did it move?" box on the Watchlist tab shows. Uses the team's shared {@link
- * ViewModel}: the presenter sets a new {@link ExplainMovementState} and fires a change.
+ * What the "Why did it move?" box on the Watchlist tab shows. Extends the team's shared {@link
+ * ViewModel}: the presenter replaces the {@link ExplainMovementState} (one immutable snapshot of
+ * everything the box shows) and fires a change; the view redraws from {@link #getState()}.
  *
  * <p>The fixed texts the box needs are here too, so the view writes no text of its own.
  */
-public class ExplainMovementViewModel extends ViewModel<ExplainMovementState> {
+public class ExplainMovementViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "explain movement";
 
@@ -24,8 +25,29 @@ public class ExplainMovementViewModel extends ViewModel<ExplainMovementState> {
   public static final String SENTIMENT_PREFIX = "Sentiment: ";
   public static final String NEWS_ERROR_PREFIX = "News unavailable: ";
 
+  private ExplainMovementState state = new ExplainMovementState();
+
   /** Creates the view model with the empty state. */
   public ExplainMovementViewModel() {
-    super(VIEW_NAME, new ExplainMovementState());
+    super(VIEW_NAME);
+  }
+
+  /**
+   * Returns what the box shows now.
+   *
+   * @return the current state, never null
+   */
+  public ExplainMovementState getState() {
+    return state;
+  }
+
+  /**
+   * Replaces what the box shows. The view is not told until {@link #firePropertyChange()} is
+   * called.
+   *
+   * @param state the new state
+   */
+  public void setState(ExplainMovementState state) {
+    this.state = state;
   }
 }

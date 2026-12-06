@@ -64,7 +64,7 @@ User alert for stock price
 - **Success outcome:** a ranked list of matching stocks is shown.
 - **Main scenario:**
   1. The investor enters a description, such as "biggest banks".
-  2. The app lists the five stocks that match best, biggest first.
+  2. The app lists the five stocks that match best. A word like "biggest" lists the largest companies first.
   3. The investor picks one and sees its prices (Use Case 1).
 - **Extensions:**
   - 2a. Nothing is related: the app says that no stocks match.

@@ -234,7 +234,7 @@ public class AppBuilder {
     final BacktestPresenter presenter = new BacktestPresenter(strategiesViewModel);
     final BacktestInputBoundary interactor =
         new BacktestInteractor(
-            getStrategies(), listingDataAccess, priceHistoryDataAccess, presenter);
+            getStrategies(), listingDataAccess, priceHistoryDataAccess, presenter, stockRanker());
     backtestController = new BacktestController(interactor);
     return this;
   }

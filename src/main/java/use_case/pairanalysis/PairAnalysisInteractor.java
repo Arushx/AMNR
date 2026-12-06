@@ -75,12 +75,8 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
     final String firstTicker = normalize(inputData.getFirstTicker());
     final String secondTicker = normalize(inputData.getSecondTicker());
 
-    if (firstTicker.isEmpty() || secondTicker.isEmpty()) {
+    if (firstTicker.isEmpty() && secondTicker.isEmpty()) {
       presenter.prepareFailView("Enter two ticker symbols.");
-      return;
-    }
-    if (firstTicker.equals(secondTicker)) {
-      presenter.prepareFailView("Choose two different stocks.");
       return;
     }
 
@@ -88,21 +84,32 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
       final StockDirectory stocks = getDirectory();
       final StockListing firstListing = stocks.findBySymbol(firstTicker);
       final StockListing secondListing = stocks.findBySymbol(secondTicker);
-      if (firstListing == null || secondListing == null) {
+      // A filled field that isn't a symbol gets suggestions even while the other one is empty.
+      final boolean firstUnknown = !firstTicker.isEmpty() && firstListing == null;
+      final boolean secondUnknown = !secondTicker.isEmpty() && secondListing == null;
+      if (firstUnknown || secondUnknown) {
         final List<StockListing> firstSuggestions =
-            firstListing == null ? suggest(stocks, inputData.getFirstTicker()) : List.of();
+            firstUnknown ? suggest(stocks, inputData.getFirstTicker()) : List.of();
         final List<StockListing> secondSuggestions =
-            secondListing == null ? suggest(stocks, inputData.getSecondTicker()) : List.of();
+            secondUnknown ? suggest(stocks, inputData.getSecondTicker()) : List.of();
         presenter.prepareUnknownSymbolView(
             new PairAnalysisUnknownSymbolOutputData(
                 firstTicker,
                 secondTicker,
-                firstListing == null,
-                secondListing == null,
+                firstUnknown,
+                secondUnknown,
                 symbols(firstSuggestions),
                 names(firstSuggestions),
                 symbols(secondSuggestions),
                 names(secondSuggestions)));
+        return;
+      }
+      if (firstListing == null || secondListing == null) {
+        presenter.prepareFailView("Enter two ticker symbols.");
+        return;
+      }
+      if (firstTicker.equals(secondTicker)) {
+        presenter.prepareFailView("Choose two different stocks.");
         return;
       }
 

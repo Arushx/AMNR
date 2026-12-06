@@ -211,6 +211,21 @@ class PairAnalysisInteractorTest {
   }
 
   @Test
+  void descriptionGetsSuggestionsWhileTheOtherFieldIsEmpty() {
+    interactor =
+        new PairAnalysisInteractor(
+            listingDataAccess,
+            priceDataAccess,
+            presenter,
+            (query, limit) -> List.of(new StockListing("PEP", "PepsiCo Inc", "")));
+
+    interactor.execute(new PairAnalysisInputData("soft drink makers", ""));
+
+    assertEquals(List.of("PEP"), presenter.unknown.getFirstSuggestedSymbols());
+    assertEquals(false, presenter.unknown.isSecondUnknown());
+  }
+
+  @Test
   void failedSemanticSearchMeansNoSuggestions() {
     interactor =
         new PairAnalysisInteractor(

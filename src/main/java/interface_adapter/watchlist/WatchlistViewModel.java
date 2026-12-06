@@ -8,6 +8,24 @@ public class WatchlistViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "watchlist";
 
+  // Sidebar
+  public static final String TITLE = "My watchlist";
+  public static final String EMPTY_TEXT =
+      "No saved stocks yet.<br>Search for one and press<br>★ ADD TO WATCHLIST.";
+  public static final String REMOVE_LABEL = "✕";
+  public static final String REMOVE_TOOLTIP = "Remove from watchlist";
+  public static final String OPEN_TOOLTIP = "Show this stock";
+  public static final String SIGNED_IN_PREFIX = "Signed in as ";
+  public static final String LOGOUT_LABEL = "LOG OUT";
+  /** Shown in the message line while there is no message, so the line keeps its height. */
+  public static final String NO_MESSAGE = " ";
+
+  // Button on the stock detail card
+  public static final String ADD_LABEL = "★ ADD TO WATCHLIST";
+  public static final String REMOVE_FROM_LABEL = "☆ REMOVE FROM WATCHLIST";
+  public static final String ADD_TOOLTIP = "Save this stock to your watchlist";
+  public static final String REMOVE_FROM_TOOLTIP = "Remove this stock from your watchlist";
+
   private String username = "";
   private List<String> symbols = List.of();
   private String message;
@@ -42,6 +60,15 @@ public class WatchlistViewModel extends ViewModel {
    */
   public void setSymbols(List<String> symbols) {
     this.symbols = List.copyOf(symbols);
+  }
+
+  /**
+   * Returns the sidebar's count, e.g. "3 STOCKS".
+   *
+   * @return the count text, singular for one stock
+   */
+  public String getCountText() {
+    return symbols.size() + (symbols.size() == 1 ? " STOCK" : " STOCKS");
   }
 
   /**

@@ -1,4 +1,4 @@
-# Project Name
+# AMNR: Stock Terminal
 ## Team Information
 ### Team Members
 - Arush Gupta
@@ -27,7 +27,6 @@ As a retail investor, I want to relate the peaks and dips of each stock to a pop
 ### User Story 6
 As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range.
 
-(Add additional user stories as needed.)
 ---
 ## Use Cases
 ### Use Case 1
@@ -49,7 +48,6 @@ N/A
 
 
 
-(Add additional use cases as needed.)
 ---
 ## Minimal Viable Product (MVP)
 | Team Member | MVP Use Case |

@@ -24,6 +24,7 @@ import javax.swing.SwingWorker;
 import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import view.tui.SuggestionMenu;
 import view.tui.Theme;
 import view.tui.TuiButton;
 import view.tui.TuiPanel;
@@ -56,6 +57,8 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
   // for "unknown symbol"), rebuilt when the strategy changes; then Run and a status line.
   private final JPanel fieldRow = TuiPanel.row(12);
   private final List<JTextField> tickerFields = new ArrayList<>();
+  /** Lists the stocks to pick from when a ticker field held a name or description. */
+  private final SuggestionMenu suggestionsMenu = new SuggestionMenu();
   private final List<JLabel> tickerHints = new ArrayList<>();
   private List<String> shownStockLabels = List.of();
   private final TuiButton runButton =
@@ -291,6 +294,19 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
       final String stockError = i < stockErrors.size() ? stockErrors.get(i) : "";
       mark(tickerFields.get(i), tickerHints.get(i), stockError);
     }
+    // A field that held a company name or a description gets a list of stocks to pick from.
+    // Only the first such list shows; after a pick the backtest runs again and shows the next.
+    final List<List<String>> labels = state.getSuggestionLabels();
+    for (int i = 0; i < Math.min(tickerFields.size(), labels.size()); i++) {
+      if (!labels.get(i).isEmpty()) {
+        suggestionsMenu.offer(
+            tickerFields.get(i),
+            labels.get(i),
+            state.getSuggestionSymbols().get(i),
+            this::runBacktest);
+        break;
+      }
+    }
 
     // Results show "—" in each tile while there is no result.
     resultTitleLabel.setText(
@@ -333,7 +349,8 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
   /** A bold ticker field with an accent bar on its left. */
   private static JTextField tickerField() {
-    final JTextField field = Theme.textField(8);
+    final JTextField field = Theme.textField(14);
+    field.setToolTipText(StrategiesViewModel.TICKER_TOOLTIP);
     field.setFont(Theme.font(14f, true));
     field.setBorder(normalFieldBorder());
     return field;

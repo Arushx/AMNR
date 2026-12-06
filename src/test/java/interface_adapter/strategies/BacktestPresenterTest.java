@@ -137,6 +137,28 @@ class BacktestPresenterTest {
   }
 
   @Test
+  void suggestionsAreListedForTheUnknownField() {
+    presenter.prepareUnknownSymbolView(
+        new BacktestUnknownSymbolOutputData(
+            List.of("KO", "SOFT DRINKS"),
+            List.of(false, true),
+            List.of(List.of(), List.of("PEP")),
+            List.of(List.of(), List.of("PepsiCo Inc"))));
+
+    assertEquals(
+        "No stock with symbol \"SOFT DRINKS\". Pick one from the list.",
+        viewModel.getState().getStockErrors().get(1));
+    assertEquals(
+        List.of(List.of(), List.of("PEP  PepsiCo Inc")), viewModel.getState().getSuggestionLabels());
+    assertEquals(
+        List.of(List.of(), List.of("PEP")), viewModel.getState().getSuggestionSymbols());
+
+    presenter.prepareFailView("no data for KO");
+
+    assertTrue(viewModel.getState().getSuggestionLabels().isEmpty());
+  }
+
+  @Test
   void failShowsTheErrorAndClearsTheResult() {
     presenter.prepareSuccessView(koPep());
     presenter.prepareUnknownSymbolView(

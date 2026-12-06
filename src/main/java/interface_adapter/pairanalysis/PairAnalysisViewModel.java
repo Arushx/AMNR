@@ -20,6 +20,8 @@ public class PairAnalysisViewModel {
 
   public static final String FIRST_TICKER_LABEL = "Stock A";
   public static final String SECOND_TICKER_LABEL = "Stock B";
+  public static final String TICKER_TOOLTIP =
+      "A ticker, company name or description, e.g. KO, coca cola or big oil companies";
   public static final String ANALYZE_BUTTON_LABEL = "ANALYZE PAIR";
   public static final String CALCULATING_TEXT = "Calculating…";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";
@@ -46,6 +48,10 @@ public class PairAnalysisViewModel {
   private String error;
   private String firstSymbolError;
   private String secondSymbolError;
+  private List<String> firstSuggestionLabels = List.of();
+  private List<String> firstSuggestionSymbols = List.of();
+  private List<String> secondSuggestionLabels = List.of();
+  private List<String> secondSuggestionSymbols = List.of();
   private String firstLegendText = "";
   private String secondLegendText = "";
   private String returnsAxesText = "";
@@ -137,6 +143,65 @@ public class PairAnalysisViewModel {
    */
   public void setSecondSymbolError(String secondSymbolError) {
     this.secondSymbolError = secondSymbolError;
+  }
+
+  /**
+   * Returns the stocks to offer for the first field when it wasn't a symbol, e.g.
+   * "KO  Coca-Cola Co".
+   *
+   * @return the labels, best first; empty when there is nothing to offer
+   */
+  public List<String> getFirstSuggestionLabels() {
+    return firstSuggestionLabels;
+  }
+
+  /**
+   * Returns the tickers of {@link #getFirstSuggestionLabels()}, in the same order.
+   *
+   * @return the tickers
+   */
+  public List<String> getFirstSuggestionSymbols() {
+    return firstSuggestionSymbols;
+  }
+
+  /**
+   * Sets the stocks to offer for the first field.
+   *
+   * @param labels what to show for each stock
+   * @param symbols each stock's ticker, in the same order
+   */
+  public void setFirstSuggestions(List<String> labels, List<String> symbols) {
+    this.firstSuggestionLabels = List.copyOf(labels);
+    this.firstSuggestionSymbols = List.copyOf(symbols);
+  }
+
+  /**
+   * Returns the stocks to offer for the second field when it wasn't a symbol.
+   *
+   * @return the labels, best first; empty when there is nothing to offer
+   */
+  public List<String> getSecondSuggestionLabels() {
+    return secondSuggestionLabels;
+  }
+
+  /**
+   * Returns the tickers of {@link #getSecondSuggestionLabels()}, in the same order.
+   *
+   * @return the tickers
+   */
+  public List<String> getSecondSuggestionSymbols() {
+    return secondSuggestionSymbols;
+  }
+
+  /**
+   * Sets the stocks to offer for the second field.
+   *
+   * @param labels what to show for each stock
+   * @param symbols each stock's ticker, in the same order
+   */
+  public void setSecondSuggestions(List<String> labels, List<String> symbols) {
+    this.secondSuggestionLabels = List.copyOf(labels);
+    this.secondSuggestionSymbols = List.copyOf(symbols);
   }
 
   /**

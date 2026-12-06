@@ -10,14 +10,16 @@ import use_case.PriceHistoryDataAccessInterface;
 import use_case.RelatedStockFinder;
 import use_case.StockDataUnavailableException;
 import use_case.StockListingDataAccessInterface;
+import use_case.StockSuggestions;
 
 /**
  * Computes the correlation of daily returns for two stocks over their fetched price histories.
  *
  * <p>Before fetching any prices it checks both symbols against the list of known stocks, so a typo
  * costs no API request and the user is told exactly which symbol is wrong. For a field that isn't
- * a symbol it suggests stocks to pick instead: company-name matches ("coca cola"), or, when no
- * name matches, semantic-search matches from a {@link RelatedStockFinder} ("big oil companies").
+ * a symbol it suggests stocks to pick instead, the same way as the Watchlist search: company-name
+ * matches ("coca cola"), or, when no name matches, semantic-search matches from a {@link
+ * RelatedStockFinder} ("big oil companies").
  *
  * <p>Depends only on abstractions: it gets data through {@link StockListingDataAccessInterface}
  * and {@link PriceHistoryDataAccessInterface} and reports through {@link
@@ -131,22 +133,11 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
     }
   }
 
-  /**
-   * Finds stocks the user may have meant by text that isn't a symbol: company-name matches, or
-   * semantic-search matches if no name matches. Suggestions are optional, so a failed semantic
-   * search just means none.
-   */
+  /** Finds stocks the user may have meant by text that isn't a symbol. */
   private List<StockListing> suggest(StockDirectory stocks, String text) {
     final String query = text.trim();
-    final List<StockListing> matches = stocks.searchByName(query, MAX_SUGGESTIONS);
-    if (!matches.isEmpty() || relatedStockFinder == null) {
-      return matches;
-    }
-    try {
-      return relatedStockFinder.findRelated(query, MAX_SUGGESTIONS);
-    } catch (StockDataUnavailableException e) {
-      return List.of();
-    }
+    return StockSuggestions.of(
+        stocks.searchByName(query, MAX_SUGGESTIONS), relatedStockFinder, query, MAX_SUGGESTIONS);
   }
 
   private static List<String> symbols(List<StockListing> listings) {

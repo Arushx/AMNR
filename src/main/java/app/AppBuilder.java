@@ -118,8 +118,8 @@ public class AppBuilder {
    * The search view (added separately) uses {@link #searchStockViewModel} to display results and
    * {@link #searchStockController} to start a search.
    *
-   * <p>Price histories go through {@link #priceHistoryDataAccess}, so each one the search fetches
-   * is kept for later use cases. Quotes are live and are not kept.
+   * <p>Quotes and price histories go through {@link #priceHistoryDataAccess}, so each one the
+   * search fetches is kept, and changing the date range makes no API calls.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalArgumentException if the API key environment variable is not set
@@ -130,7 +130,11 @@ public class AppBuilder {
     final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
     final SearchStockInputBoundary interactor =
         new SearchStockInteractor(
-            listingDataAccess, stockDataAccess, priceHistoryDataAccess, presenter, stockRanker());
+            listingDataAccess,
+            priceHistoryDataAccess,
+            priceHistoryDataAccess,
+            presenter,
+            stockRanker());
     searchStockController = new SearchStockController(interactor);
     return this;
   }
@@ -165,7 +169,8 @@ public class AppBuilder {
       final AlphaVantageParser parser = new AlphaVantageParser();
       stockDataAccess = new AlphaVantageStockDataAccessObject(client, parser);
       listingDataAccess = new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
-      priceHistoryDataAccess = new CachingPriceHistoryDataAccessObject(stockDataAccess);
+      priceHistoryDataAccess =
+          new CachingPriceHistoryDataAccessObject(stockDataAccess, stockDataAccess);
     }
   }
 

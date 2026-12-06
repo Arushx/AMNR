@@ -5,6 +5,7 @@
 - Matteo Grassia
 - Reuben Kurian Mathew
 - Andrew Tu
+
 ---
 ## Project Description
 ### Domain
@@ -12,6 +13,7 @@ Our project aims to provide a finance terminal experience that gives users a com
 
 We also aim to provide a backtesting system that allows users to evaluate quantitative trading strategies suite, such as pairs trading and moving-average crossover strategies, using historical stock data. Users will be able to configure strategy parameters, select a testing period and initial investment, and evaluate simulated performance through portfolio value graphs, trade histories, and metrics such as total return and maximum drawdown. 
 By saving strategies and comparing their results against a buy-and-hold benchmark, users can explore how different approaches would have performed under past market conditions.
+
 ---
 ## User Stories
 ### User Story 1
@@ -87,6 +89,7 @@ N/A
 | Matteo Grassia| Use Case 3,5|
 | Reuben Mathew | Use Case 4,8|
 | Andrew Tu | Use Case 2, 6|
+
 ---
 ## Entities
 ### PricePoint
@@ -114,6 +117,7 @@ The ticker symbols one user has saved, in the order they were added. Stored in t
 - **Fields:** `username`, `symbols` (list of ticker symbols)
 - **Methods:** `contains(symbol)`, `withSymbol(symbol)`, `withoutSymbol(symbol)` (both return a new watchlist)
 - **Rules:** symbols are stored trimmed and uppercase (1–5 letters, optionally a class letter such as `BRK.B`); no symbol appears twice
+
 ---
 ## API Usage
 **API Name:** Alpha Vantage (stock market data)
@@ -174,6 +178,7 @@ The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it
 - **First search:** the 5,875 profiles are turned into numbers once (about 16 seconds) and saved to `data/profile_vectors.bin` (8.8 MB). Later runs load that file in about a second, and each search takes about a tenth of a second.
 - **Runs locally** with ONNX Runtime: no account, key or rate limit, and it works offline after the first download. If the model can't run, the search falls back to keyword matching.
 - **Why this model:** on 18 test searches, the 5× bigger `all-mpnet-base-v2` found no more of the expected companies (40 vs 41 in the top 10), and took 110 MB to download and 67 s to build the index.
+
 ---
 ## Design Diagrams
 Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
@@ -208,6 +213,7 @@ The app opens on a login screen; choose *Create account* the first time. Account
 | `view` | Frameworks & Drivers | Swing views |
 | `data_access` | Frameworks & Drivers | API clients and file persistence |
 | `app` | Main component | `Main` and `AppBuilder`, which wire everything together |
+
 ---
 ## Notes
 [Any additional project information.]

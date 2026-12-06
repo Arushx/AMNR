@@ -129,7 +129,8 @@ public class AlphaVantageClient {
       }
       return body.string();
     } catch (IOException e) {
-      throw new AlphaVantageException("Could not reach Alpha Vantage: " + e.getMessage(), e);
+      throw new AlphaVantageException(
+          "Could not reach Alpha Vantage: " + withoutKey(e.getMessage()), e);
     }
   }
 
@@ -159,15 +160,30 @@ public class AlphaVantageClient {
    * @return the parsed JSON
    * @throws AlphaVantageException if it isn't JSON or is an error reply
    */
-  private static JSONObject parseAndCheck(String text) throws AlphaVantageException {
+  private JSONObject parseAndCheck(String text) throws AlphaVantageException {
     final JSONObject json;
     try {
       json = new JSONObject(text);
     } catch (JSONException e) {
       throw new AlphaVantageException("Alpha Vantage returned a response that isn't JSON", e);
     }
-    checkForApiError(json);
+    try {
+      checkForApiError(json);
+    } catch (AlphaVantageException e) {
+      throw new AlphaVantageException(withoutKey(e.getMessage()));
+    }
     return json;
+  }
+
+  /**
+   * Returns a message with the API key hidden. Alpha Vantage's rate-limit reply quotes the key
+   * ("We have detected your API key as ..."), and these messages are shown to the user.
+   *
+   * @param message an error message, possibly containing the key; may be null
+   * @return the message with every copy of the key replaced
+   */
+  String withoutKey(String message) {
+    return message == null ? null : message.replace(apiKey, "[API key hidden]");
   }
 
   /**

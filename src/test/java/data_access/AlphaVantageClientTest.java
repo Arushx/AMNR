@@ -2,7 +2,9 @@ package data_access;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.Quote;
 import org.json.JSONObject;
@@ -53,5 +55,18 @@ class AlphaVantageClientTest {
     Quote quote = new AlphaVantageParser().parseQuote(client.fetchGlobalQuote("IBM"));
 
     assertEquals("IBM", quote.getSymbol());
+  }
+
+  @Test
+  void rateLimitMessageNeverShowsTheApiKey() {
+    AlphaVantageClient client = new AlphaVantageClient("SECRET123");
+
+    String shown =
+        client.withoutKey(
+            "We have detected your API key as SECRET123 and our standard API rate limit is 25"
+                + " requests per day.");
+
+    assertFalse(shown.contains("SECRET123"));
+    assertTrue(shown.contains("25 requests per day"));
   }
 }

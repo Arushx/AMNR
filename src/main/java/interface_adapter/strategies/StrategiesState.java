@@ -25,6 +25,8 @@ public class StrategiesState {
   private List<String> stockLabels = List.of();
   private List<String> tickers = List.of();
   private List<String> stockErrors = List.of();
+  private List<List<String>> suggestionLabels = List.of();
+  private List<List<String>> suggestionSymbols = List.of();
   private String error;
 
   private String resultTitle = "";
@@ -52,6 +54,8 @@ public class StrategiesState {
     stockLabels = copy.stockLabels;
     tickers = copy.tickers;
     stockErrors = copy.stockErrors;
+    suggestionLabels = copy.suggestionLabels;
+    suggestionSymbols = copy.suggestionSymbols;
     error = copy.error;
     resultTitle = copy.resultTitle;
     periodText = copy.periodText;
@@ -130,6 +134,36 @@ public class StrategiesState {
 
   public void setStockErrors(List<String> stockErrors) {
     this.stockErrors = List.copyOf(stockErrors);
+  }
+
+  /**
+   * Returns, for each ticker field, the stocks to offer when it held a company name or a
+   * description instead of a symbol, e.g. "KO  Coca-Cola Co".
+   *
+   * @return one list per field, in the same order as {@link #getStockLabels()}; may be empty
+   */
+  public List<List<String>> getSuggestionLabels() {
+    return suggestionLabels;
+  }
+
+  /**
+   * Returns the tickers of {@link #getSuggestionLabels()}, in the same order.
+   *
+   * @return one list per field; may be empty
+   */
+  public List<List<String>> getSuggestionSymbols() {
+    return suggestionSymbols;
+  }
+
+  /**
+   * Sets the stocks to offer for each ticker field.
+   *
+   * @param labels what to show for each stock, one list per field
+   * @param symbols each stock's ticker, in the same order
+   */
+  public void setSuggestions(List<List<String>> labels, List<List<String>> symbols) {
+    this.suggestionLabels = List.copyOf(labels);
+    this.suggestionSymbols = List.copyOf(symbols);
   }
 
   /**

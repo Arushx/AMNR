@@ -65,6 +65,7 @@ public class BacktestPresenter implements BacktestOutputBoundary {
               + " trades in profit");
     }
     state.setStockErrors(List.of());
+    state.setSuggestions(List.of(), List.of());
     state.setError(null);
     viewModel.setState(state);
     viewModel.firePropertyChanged();
@@ -73,16 +74,27 @@ public class BacktestPresenter implements BacktestOutputBoundary {
   @Override
   public void prepareUnknownSymbolView(BacktestUnknownSymbolOutputData outputData) {
     final List<String> errors = new ArrayList<>();
+    final List<List<String>> labels = new ArrayList<>();
+    final List<List<String>> symbols = new ArrayList<>();
     for (int i = 0; i < outputData.getSymbols().size(); i++) {
+      final List<String> suggested = outputData.getSuggestedSymbols(i);
       if (outputData.isUnknown(i)) {
-        errors.add("No stock with symbol \"" + outputData.getSymbols().get(i) + "\"");
+        final String error = "No stock with symbol \"" + outputData.getSymbols().get(i) + "\"";
+        errors.add(suggested.isEmpty() ? error : error + ". Pick one from the list.");
       } else {
         errors.add("");
       }
+      final List<String> fieldLabels = new ArrayList<>();
+      for (int j = 0; j < suggested.size(); j++) {
+        fieldLabels.add(suggested.get(j) + "  " + outputData.getSuggestedNames(i).get(j));
+      }
+      labels.add(fieldLabels);
+      symbols.add(suggested);
     }
     final StrategiesState state = new StrategiesState(viewModel.getState());
     state.clearResult();
     state.setStockErrors(errors);
+    state.setSuggestions(labels, symbols);
     state.setError(null);
     viewModel.setState(state);
     viewModel.firePropertyChanged();
@@ -93,6 +105,7 @@ public class BacktestPresenter implements BacktestOutputBoundary {
     final StrategiesState state = new StrategiesState(viewModel.getState());
     state.clearResult();
     state.setStockErrors(List.of());
+    state.setSuggestions(List.of(), List.of());
     state.setError(errorMessage);
     viewModel.setState(state);
     viewModel.firePropertyChanged();

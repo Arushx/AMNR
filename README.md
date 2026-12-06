@@ -17,7 +17,7 @@ By saving strategies and comparing their results against a buy-and-hold benchmar
 ---
 ## User Stories
 ### User Story 1
-As a part-time investor who only knows a company's name, I want to find its stock and see how its price moved over a time range I choose, so that I can decide whether it's worth a closer look.
+As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look.
 ### User Story 2
 As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time.
 ### User Story 3
@@ -29,7 +29,7 @@ As a retail investor, I want to relate the peaks and dips of each stock to a pop
 ### User Story 6
 As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range.
 ### User Story 7
-As a new investor who doesn't know many company names, I want to describe the kind of company I'm looking for, like "biggest banks", so that I can discover stocks that fit my idea.
+As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name.
 
 ---
 ## Use Cases

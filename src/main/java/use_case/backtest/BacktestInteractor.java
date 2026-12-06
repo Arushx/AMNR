@@ -12,8 +12,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import use_case.PriceHistoryDataAccessInterface;
+import use_case.RelatedStockFinder;
 import use_case.StockDataUnavailableException;
 import use_case.StockListingDataAccessInterface;
+import use_case.StockSuggestions;
 import use_case.strategy.StrategyFactory;
 
 /**
@@ -30,10 +32,14 @@ import use_case.strategy.StrategyFactory;
  */
 public class BacktestInteractor implements BacktestInputBoundary {
 
+  /** How many stocks to suggest for a field that isn't a symbol. */
+  static final int MAX_SUGGESTIONS = 5;
+
   private final Map<String, StrategyFactory> strategies;
   private final StockListingDataAccessInterface listingDataAccess;
   private final PriceHistoryDataAccessInterface priceHistoryDataAccess;
   private final BacktestOutputBoundary presenter;
+  private final RelatedStockFinder relatedStockFinder;
   private StockDirectory directory;
 
   /**
@@ -49,6 +55,26 @@ public class BacktestInteractor implements BacktestInputBoundary {
       StockListingDataAccessInterface listingDataAccess,
       PriceHistoryDataAccessInterface priceHistoryDataAccess,
       BacktestOutputBoundary presenter) {
+    this(strategies, listingDataAccess, priceHistoryDataAccess, presenter, null);
+  }
+
+  /**
+   * Creates the interactor with suggestions for fields that aren't symbols, found the same way as
+   * the Watchlist search: company names first, then semantic search.
+   *
+   * @param strategies the strategies the user can choose from, keyed by their ids
+   * @param listingDataAccess provides every known stock, used to check the symbols exist
+   * @param priceHistoryDataAccess provides each stock's daily price history
+   * @param presenter receives the result
+   * @param relatedStockFinder the semantic search used for suggestions; may be null
+   */
+  public BacktestInteractor(
+      Map<String, StrategyFactory> strategies,
+      StockListingDataAccessInterface listingDataAccess,
+      PriceHistoryDataAccessInterface priceHistoryDataAccess,
+      BacktestOutputBoundary presenter,
+      RelatedStockFinder relatedStockFinder) {
+    this.relatedStockFinder = relatedStockFinder;
     this.strategies = Map.copyOf(strategies);
     this.listingDataAccess = listingDataAccess;
     this.priceHistoryDataAccess = priceHistoryDataAccess;
@@ -87,10 +113,28 @@ public class BacktestInteractor implements BacktestInputBoundary {
       final List<StockListing> listings = lookUp(tickers);
       if (listings.contains(null)) {
         final List<Boolean> unknown = new ArrayList<>();
-        for (StockListing listing : listings) {
-          unknown.add(listing == null);
+        final List<List<String>> suggestedSymbols = new ArrayList<>();
+        final List<List<String>> suggestedNames = new ArrayList<>();
+        for (int i = 0; i < listings.size(); i++) {
+          unknown.add(listings.get(i) == null);
+          final List<String> symbols = new ArrayList<>();
+          final List<String> names = new ArrayList<>();
+          if (listings.get(i) == null) {
+            final String text = inputData.getTickers().get(i).trim();
+            for (StockListing match :
+                StockSuggestions.of(
+                    getDirectory().searchByName(text, MAX_SUGGESTIONS),
+                    relatedStockFinder, text, MAX_SUGGESTIONS)) {
+              symbols.add(match.getSymbol());
+              names.add(match.getName());
+            }
+          }
+          suggestedSymbols.add(symbols);
+          suggestedNames.add(names);
         }
-        presenter.prepareUnknownSymbolView(new BacktestUnknownSymbolOutputData(tickers, unknown));
+        presenter.prepareUnknownSymbolView(
+            new BacktestUnknownSymbolOutputData(
+                tickers, unknown, suggestedSymbols, suggestedNames));
         return;
       }
 

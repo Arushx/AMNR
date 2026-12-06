@@ -240,6 +240,35 @@ class BacktestInteractorTest {
   }
 
   @Test
+  void companyNameSuggestsNameMatches() {
+    run(PairTradingStrategyFactory.ID, "KO", "pepsi");
+
+    assertEquals(List.of(), presenter.unknown.getSuggestedSymbols(0));
+    assertEquals(List.of("PEP"), presenter.unknown.getSuggestedSymbols(1));
+    assertEquals(List.of("PepsiCo Inc"), presenter.unknown.getSuggestedNames(1));
+  }
+
+  @Test
+  void descriptionSuggestsSemanticMatches() {
+    final List<String> asked = new ArrayList<>();
+    interactor =
+        new BacktestInteractor(
+            byId(new PairTradingStrategyFactory()),
+            listingDataAccess,
+            priceDataAccess,
+            presenter,
+            (query, limit) -> {
+              asked.add(query);
+              return List.of(new StockListing("PEP", "PepsiCo Inc", ""));
+            });
+
+    run(PairTradingStrategyFactory.ID, "KO", "soft drink makers");
+
+    assertEquals(List.of("soft drink makers"), asked);
+    assertEquals(List.of("PEP"), presenter.unknown.getSuggestedSymbols(1));
+  }
+
+  @Test
   void listingUnavailableFailsWithItsMessage() {
     listingDataAccess.failWith = "Could not load the stock list";
 

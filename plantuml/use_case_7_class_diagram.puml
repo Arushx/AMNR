@@ -33,8 +33,7 @@ package "Frameworks & Drivers (Main)" as FDM #lightblue {
     - LISTING_FILE : Path
     - MODEL_FOLDER : Path
     - VECTOR_FILE : Path
-    - cardLayout : CardLayout
-    - cardPanel : JPanel
+    - viewManagerModel : ViewManagerModel
     - searchStockViewModel : SearchStockViewModel
     - searchStockController : SearchStockController
     - semanticSearchViewModel : SemanticSearchViewModel
@@ -46,7 +45,7 @@ package "Frameworks & Drivers (Main)" as FDM #lightblue {
     + addSemanticSearchUseCase() : AppBuilder
     - stockRanker() : StockRanker
     + addPairAnalysisUseCase() : AppBuilder
-    + addPairAnalysisView() : AppBuilder
+    + addWatchlistTab() : AppBuilder
     + build() : JFrame
   }
 }
@@ -67,15 +66,20 @@ package "Interface Adapters" as IA #lightgreen {
   }
   class SemanticSearchViewModel {
     + VIEW_NAME : String = "semantic search"
-    - listeners : List<SemanticSearchViewModelListener>
     - state : SemanticSearchState
+    + SemanticSearchViewModel()
     + getState() : SemanticSearchState
     + setState(state : SemanticSearchState) : void
-    + addListener(listener : SemanticSearchViewModelListener) : void
-    + notifyStateChanged() : void
   }
-  interface SemanticSearchViewModelListener {
-    + stateChanged() : void
+  abstract class ViewModel {
+    + STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
   }
   class SemanticSearchState {
     - summary : String
@@ -369,7 +373,7 @@ SemanticSearchController --> SemanticSearchInputBoundary
 SemanticSearchPresenter ..|> SemanticSearchOutputBoundary
 SemanticSearchPresenter --> SemanticSearchViewModel
 SemanticSearchPresenter --> SemanticSearchOutputData
-SemanticSearchViewModel --> SemanticSearchViewModelListener
+SemanticSearchViewModel --|> ViewModel
 SemanticSearchViewModel --> SemanticSearchState
 SemanticSearchInteractor ..|> SemanticSearchInputBoundary
 SemanticSearchInteractor --> StockRanker

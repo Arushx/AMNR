@@ -116,10 +116,11 @@ note over Presenter
   and calls setMatchLabels, setMatchSymbols, setError(null).
 end note
 Presenter -> ViewModel: setState(state)
-Presenter -> ViewModel: notifyStateChanged()
-ViewModel -> View: stateChanged()
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
 note over View
-  SwingUtilities.invokeLater(this::refresh):
+  The event comes from this view model, so
+SwingUtilities.invokeLater(this::refresh):
   the screen is updated on the Swing thread.
 end note
 View -> ViewModel: getState()

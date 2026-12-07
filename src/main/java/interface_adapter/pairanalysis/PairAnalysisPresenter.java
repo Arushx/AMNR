@@ -61,7 +61,7 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
     viewModel.setError(null);
     viewModel.setFirstSymbolError(null);
     viewModel.setSecondSymbolError(null);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -84,7 +84,7 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
     viewModel.setSecondSuggestions(
         labels(outputData.getSecondSuggestedSymbols(), outputData.getSecondSuggestedNames()),
         outputData.getSecondSuggestedSymbols());
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -93,7 +93,7 @@ public class PairAnalysisPresenter implements PairAnalysisOutputBoundary {
     viewModel.setError(errorMessage);
     viewModel.setFirstSymbolError(null);
     viewModel.setSecondSymbolError(null);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   /** Clears the previous result so it isn't mistaken for the answer to a request that failed. */

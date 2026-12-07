@@ -73,7 +73,19 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 4b. The database can't be reached: the app shows the error, and the list doesn't change.
 
 ### Use Case 3
-Compare historical data for two stocks and calculate correlations between the stocks' daily returns.
+- **Actor:** A retail investor.
+- **Precondition:** The app is open on the Research tab’s Pair analysis subtab.
+- **Trigger:** The investor enters two stocks and clicks Analyze Pair.
+- **Success:** The app shows the correlation between the stocks daily returns, how many trading days it is based on, and tree charts; normalized prizes, z-score, and scatter of their daily returns.
+- **Main scenario:**
+  1. The investor enters two symbols, such as ‘KO’ and ‘PEP’, and clicks Analyze Pair.
+  2. The app shows both company names, the return correlation, and the three charts.
+- **Extensions:**
+  - 1a.  The investor came from Search Stock (Use Case 1) with “Compare in Research”. Stock A is already filled in.
+  - 1b. A field holds a company name instead of a ticker: the app marks that field and lists matching stocks to pick from (USE CASE)
+  - 1c.  Both fields are empty, or the same stock is entered twice: the app asks for two different stocks.
+  - 2a. The prices can’t be fetched, or the stocks share fewer than three trading days: the app presents the error and shows no result.
+
 
 ### Use Case 4: Semantic Analysis
 - **Actor:** A retail investor.
@@ -93,7 +105,19 @@ Compare historical data for two stocks and calculate correlations between the st
   - 4b. If no articles about the company were found, then this will be the output: "No news about this company was found for this period"
 
 ### Use Case 5
-Test trading strategies on stocks of your choosing.
+- **Actor:** A retail investor.
+- **Precondition:** The app is open on the strategies page and the user has selected a strategy.
+- **Trigger:** The investor selects ticker(s), such as ‘KO’ (‘PEP’) and presses Run Backtest.
+- **Success:** The app shows how the strategy would have done on the stock(s) daily price history: the period tested and number of trades, and the win rate.
+- **Main scenario:**
+  1. The investor picks a strategy, such as Pair trading. The app shows what it does and one symbol filled per stock it needs.
+  2. The investor enters the symbols, such as ‘KO’ and ‘PEP’, and clicks Run Backtest.
+  3. The app shows the strategy’s results.
+- **Extensions:**
+  - 2a. A field holds a company name or description instead of a symbol: the app marks that field and lists matching stocks to pick from.
+  - 2b. A field is empty, or the same stock is entered twice: the app says what’s missing.
+  - 3a. The prices can’t be fetched, or there isn’t enough shared price history: the app gives an explanation and shows no result.
+
 
 ### Use Case 6: Price Alert
 - **Actor:** a retail investor (User Story 6).
@@ -162,7 +186,7 @@ All in `src/main/java/entity`. They hold the core data and rules, and depend on 
 | Alerts | `PriceTarget` (a price and which way to reach it) · `AlertCondition` · `TargetHit` (the day the target was crossed) · `HitType` |
 | News | `NewsArticle` (one article about one or more companies) · `Sentiment` (positive, negative, neutral) · `Direction` (up, down, flat) |
 | Risk | `RiskMetrics` (volatility, drawdowns, streaks, Value at Risk) · `VolatilityLevel` (low, moderate, high) |
-| Backtesting | `TradingStrategy` and its rules `MomentumStrategy`, `PairTradingStrategy`, `AfterHoursStrategy`, `RandomStrategy` (three share the `CloseSignalStrategy` template) · `Trade` (one buy and sell) · `BacktestResult` (return, win rate, buy-and-hold) · `Pair` (two stocks' correlation and spread) |
+| Backtesting / Analysis | `TradingStrategy` and its rules `MomentumStrategy`, `PairTradingStrategy`, `AfterHoursStrategy`, `RandomStrategy` (three share the `CloseSignalStrategy` template) · `Trade` (one buy and sell) · `BacktestResult` (return, win rate, buy-and-hold) · `Pair` (two stocks' correlation and spread) |
 
 ---
 ## API Usage

@@ -54,8 +54,22 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 1b. Nothing matches the name: the app looks for related stocks instead (Use Case 7).
   - 2a. The prices can't be fetched: the app says why, and nothing else changes.
 
-### Use Case 2
-Save stocks to a watchlist for easy reference/monitoring
+### Use Case 2: Watchlist
+- **Actor:** a retail investor (User Story 2).
+- **Precondition:** the investor is logged in.
+- **Trigger:** the investor presses ★ ADD TO WATCHLIST or ☆ REMOVE FROM WATCHLIST on a stock.
+- **Success outcome:** the stock is saved to (or removed from) the investor's watchlist, and the list is still there after logging in again.
+- **Main scenario:**
+  1. The investor logs in. The app loads their saved watchlist.
+  2. The investor searches for a stock, such as `IBM` (Use Case 1).
+  3. IBM is not saved yet, so the app shows ★ ADD TO WATCHLIST.
+  4. The investor presses it. The app saves IBM, lists it under My watchlist and shows "Added IBM".
+  5. The next time they log in, IBM is still in the list.
+- **Extensions:**
+  - 1a. Not logged in: the app says "You must be logged in to use the watchlist".
+  - 3a. IBM is already saved: the button reads ☆ REMOVE FROM WATCHLIST; pressing it removes IBM.
+  - 4a. The ticker is not valid: the app shows "Invalid ticker" and saves nothing.
+  - 4b. The database can't be reached: the app shows the error, and the list doesn't change.
 
 ### Use Case 3
 Compare historical data for two stocks and calculate correlations between the stocks' daily returns.
@@ -66,8 +80,23 @@ Tell the user of popular news events that occurred at the moment a specific stoc
 ### Use Case 5
 Test trading strategies on stocks of your choosing.
 
-### Use Case 6
-User alert for stock price
+### Use Case 6: Price Alert
+- **Actor:** a retail investor (User Story 6).
+- **Precondition:** a stock is on screen (found with Use Case 1).
+- **Trigger:** the investor enters a target price, picks ▲ RISES TO or ▼ FALLS TO and presses SET ALERT.
+- **Success outcome:** the app shows TARGET HIT on the first day the price reaches the target, and pauses the replay.
+- **Main scenario:**
+  1. The investor searches for a stock, such as `IBM` (Use Case 1).
+  2. They enter a target price ($243) and choose ▲ RISES TO or ▼ FALLS TO.
+  3. They press SET ALERT ON IBM. The app replays the daily prices, one day at a time.
+  4. When the price reaches the target, the app shows TARGET HIT: "IBM rose to your target of $243.00 on Sep 11, 2026." and pauses.
+  5. The investor can RESUME, set a NEW TARGET or go BACK.
+- **Extensions:**
+  - 1a. No stock shown: the app says "Search for a stock first."
+  - 2a. The target is empty, zero or negative: "Enter a positive target price."
+  - 2b. No direction picked: "Choose whether the price should rise or fall to it."
+  - 3a. Under 2 days of prices: "Not enough price history to replay IBM."
+  - 4a. The price never reaches the target: the replay ends with "Replay finished."
 
 ### Use Case 7: Semantic Search
 - **Actor:** an investor (User Story 7).

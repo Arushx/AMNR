@@ -30,13 +30,12 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
 | # | User story | Lead |
 |---|---|---|
 | 1 | As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look. | Arush Gupta |
-| 2 | As a retail investor, I want to add and remove stocks from a saved watchlist so that I can monitor them without searching for them each time. | Andrew Tu |
-| 3 | As a retail investor, I want to compare two stocks' price histories so that I can see whether they move together. | Matteo Grassia |
-| 4 | As a retail investor, I want to relate a stock's peaks and dips to the news at that time so that I can find out why its price moved. | Reuben Kurian Mathew |
-| 5 | As a retail investor, I want to test trading strategies on a stock's past prices so that I can see whether they would have beaten buying and holding. | Matteo Grassia |
-| 6 | As a retail investor, I want to be alerted when a stock reaches my target price so that I can act when it hits the range I want. | Andrew Tu |
+| 2 | As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time. | Andrew Tu |
+| 3 | As a retail investor, I want to determine if two stocks trade in pairs. | Matteo Grassia |
+| 4 | As a retail investor, I want to search for historical stock data so I can forecast future performance. | Matteo Grassia |
+| 5 | As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated. | Reuben Kurian Mathew |
+| 6 | As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range. | Andrew Tu |
 | 7 | As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name. | Arush Gupta |
-| 8 | As a retail investor, I want to see how risky a stock has been so that I can decide whether its ups and downs suit me. | Reuben Kurian Mathew |
 
 ---
 ## Use Cases
@@ -55,35 +54,20 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 1b. Nothing matches the name: the app looks for related stocks instead (Use Case 7).
   - 2a. The prices can't be fetched: the app says why, and nothing else changes.
 
-### Use Case 2: Manage Watchlist
-- **Actor:** a logged-in investor (User Story 2).
-- **Trigger:** the investor adds or removes the stock they are viewing.
-- **Main scenario:** the investor presses **Add to watchlist**; the stock is saved to their account and listed in the sidebar, including the next time they log in.
-- **Extensions:** the stock is already saved: the button removes it instead.
+### Use Case 2
+Save stocks to a watchlist for easy reference/monitoring
 
-### Use Case 3: Pair Analysis
-- **Actor:** an investor (User Story 3).
-- **Trigger:** the investor enters two stocks in the Research tab.
-- **Main scenario:** the app shows the correlation of their daily returns, both prices rescaled to start at 100, and the spread between them.
-- **Extensions:** a field isn't a ticker: the app suggests stocks by company name or description, and spends no API request on the typo.
+### Use Case 3
+Compare historical data for two stocks and calculate correlations between the stocks' daily returns.
 
-### Use Case 4: Explain Movement
-- **Actor:** an investor viewing a stock (User Story 4).
-- **Trigger:** the investor clicks **Explain this move**.
-- **Main scenario:** the app measures how much the stock moved, finds the company's news from that time, labels each article positive, negative or neutral, and writes a short summary citing the articles that best explain the move.
-- **Extensions:** the news can't be loaded: the price move is still shown, with the reason.
+### Use Case 4
+Tell the user of popular news events that occurred at the moment a specific stock peaked or dipped.
 
-### Use Case 5: Backtest a Strategy
-- **Actor:** an investor (User Story 5).
-- **Trigger:** the investor picks a strategy and a stock in the Strategies tab and runs it.
-- **Main scenario:** the app replays the stock's recent prices one share at a time and shows the strategy's return, number of trades and win rate next to buying and holding.
-- **Extensions:** a ticker is unknown: the app suggests stocks instead, before fetching any prices.
+### Use Case 5
+Test trading strategies on stocks of your choosing.
 
-### Use Case 6: Price Alert
-- **Actor:** an investor viewing a stock (User Story 6).
-- **Trigger:** the investor sets a price the stock should rise to or fall to.
-- **Main scenario:** the app replays the stock's price history day by day and alerts the investor on the day the price reaches the target.
-- **Extensions:** the investor pauses, resumes or sets a new target at any time.
+### Use Case 6
+User alert for stock price
 
 ### Use Case 7: Semantic Search
 - **Actor:** an investor (User Story 7).
@@ -98,20 +82,17 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 2a. Nothing is related: the app says that no stocks match.
   - 2b. The search model can't run on this computer: the app matches the description by keywords instead.
 
-### Use Case 8: Risk Report
-- **Actor:** an investor (User Story 8).
-- **Trigger:** the investor enters a stock in the Research tab's Risk view.
-- **Main scenario:** the app shows the stock's annualized volatility with a plain-language level, its maximum and current drawdown, days underwater, and its 95% Value at Risk.
-- **Extensions:** the ticker is unknown: the app says so, and spends no API request.
+### Use Case 8
+N/A
 
 ---
 ## Minimal Viable Product (MVP)
 | Team Member | MVP Use Cases |
 |---|---|
-| Arush Gupta | 1 Search Stock, 7 Semantic Search |
-| Andrew Tu | 2 Manage Watchlist, 6 Price Alert |
-| Matteo Grassia | 3 Pair Analysis, 5 Backtest a Strategy |
-| Reuben Kurian Mathew | 4 Explain Movement, 8 Risk Report |
+| Arush Gupta | Use Cases 1, 7 |
+| Andrew Tu | Use Cases 2, 6 |
+| Matteo Grassia | Use Cases 3, 5 |
+| Reuben Kurian Mathew | Use Cases 4, 8 |
 
 ---
 ## Entities

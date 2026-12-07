@@ -200,12 +200,16 @@ Diagrams are written in PlantUML in `plantuml/`, with rendered images in `plantu
 ### UML Class Diagram
 - Use Case 1, Search Stock: [`use_case_1_class_diagram.svg`](plantuml/images/use_case_1_class_diagram.svg) ([source](plantuml/use_case_1_class_diagram.puml))
 - Use Case 2, Watchlist: [`use_case_2_class_diagram.svg`](plantuml/images/use_case_2_class_diagram.svg) ([source](plantuml/use_case_2_class_diagram.puml))
+- Use Case 3, Pair Analysis [`use_case_3_class_diagram`](plantuml/image/use_case_3_class_diagram.svg) ([source](plantuml/use_case_3_class_diagram.puml))
+- Use Case 5, Strategies [`use_case_5_class_diagram`](plantuml/images/use_case_5_class_diagram.svg) ([source](plantuml/use_case_5_class_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_class_diagram.svg`](plantuml/images/use_case_6_class_diagram.svg) ([source](plantuml/use_case_6_class_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_class_diagram.svg`](plantuml/images/use_case_7_class_diagram.svg) ([source](plantuml/use_case_7_class_diagram.puml))
 
 ### Sequence Diagrams
 - Use Case 1, Search Stock: [`use_case_1_sequence_diagram.svg`](plantuml/images/use_case_1_sequence_diagram.svg) ([source](plantuml/use_case_1_sequence_diagram.puml))
 - Use Case 2, Watchlist: [`use_case_2_sequence_diagram.svg`](plantuml/images/use_case_2_sequence_diagram.svg) ([source](plantuml/use_case_2_sequence_diagram.puml))
+- Use Case 3, Pair Analysis: [`use_case_3_sequence_diagram.svg`](plantuml/images/use_case_3_sequence_diagram.svg) ([source](plantuml/use_case_3_sequence_diagram.puml))
+- Use Case 5, Strategies: [`use_case_5_sequence_diagram.svg`](plantuml/images/use_case_5_sequence_diagram.png) ([source](plantuml/use_case_5_sequence_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_sequence_diagram.svg`](plantuml/images/use_case_6_sequence_diagram.svg) ([source](plantuml/use_case_6_sequence_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_sequence_diagram.svg`](plantuml/images/use_case_7_sequence_diagram.svg) ([source](plantuml/use_case_7_sequence_diagram.puml))
 

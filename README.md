@@ -31,9 +31,9 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
 |---|---|---|
 | 1 | As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look. | Arush Gupta |
 | 2 | As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time. | Andrew Tu |
-| 3 | As a retail investor, I want to determine if two stocks trade in pairs. | Matteo Grassia |
-| 4 | As a retail investor, I want to search for historical stock data so I can forecast future performance. | Matteo Grassia |
-| 5 | As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated. | Reuben Kurian Mathew |
+| 3 | As a retail investor, I want to determine if two stocks trade in pairs so that I can better inform my strategies. | Matteo Grassia |
+| 4 | As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated. | Reuben Kurian Mathew |
+| 5 | As a retail investor, I want to test strategies against historical stock data so I can forecast future performance. | Matteo Grassia |
 | 6 | As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range. | Andrew Tu |
 | 7 | As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name. | Arush Gupta |
 

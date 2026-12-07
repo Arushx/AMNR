@@ -136,7 +136,8 @@ public class PairAnalysisInteractor implements PairAnalysisInputBoundary {
       presenter.prepareFailView(e.getMessage());
     } catch (IllegalStateException e) {
       presenter.prepareFailView(
-          "Cannot compare " + firstTicker + " and " + secondTicker + ": " + e.getMessage());
+          "Cannot compare " + firstTicker + " and " + secondTicker
+              + ": their price histories don't overlap enough to measure a correlation.");
     }
   }
 

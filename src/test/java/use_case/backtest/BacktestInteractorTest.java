@@ -331,6 +331,19 @@ class BacktestInteractorTest {
     assertEquals("Not enough price history to backtest KO and PEP.", presenter.error);
   }
 
+  @Test
+  void strategyErrorFailsWithoutItsInternalMessage() {
+    final BacktestInteractor failing =
+        new BacktestInteractor(
+            byId(new FailingFactory()), listingDataAccess, priceDataAccess, presenter);
+    priceDataAccess.put(history("KO", 10, 11, 12));
+
+    failing.execute(new BacktestInputData(FailingFactory.ID, List.of("KO")));
+
+    assertEquals("Cannot backtest KO with the available price history.", presenter.error);
+    assertNull(presenter.output);
+  }
+
   /** A made-up strategy needing three stocks; it records which histories it was given. */
   private static class ThreeStockFactory implements StrategyFactory {
     static final String ID = "three_stocks";
@@ -362,6 +375,36 @@ class BacktestInteractorTest {
         receivedSymbols.add(history.getSymbol());
       }
       return new MomentumStrategy(histories.get(0));
+    }
+  }
+
+  /** A strategy that always fails while being built, as an entity rejecting its input would. */
+  private static class FailingFactory implements StrategyFactory {
+    static final String ID = "failing";
+
+    @Override
+    public String getId() {
+      return ID;
+    }
+
+    @Override
+    public String getName() {
+      return "Failing";
+    }
+
+    @Override
+    public String getDescription() {
+      return "Always fails.";
+    }
+
+    @Override
+    public List<String> getStockLabels() {
+      return List.of("Traded stock");
+    }
+
+    @Override
+    public TradingStrategy create(List<PriceHistory> histories) {
+      throw new IllegalStateException("internal detail");
     }
   }
 

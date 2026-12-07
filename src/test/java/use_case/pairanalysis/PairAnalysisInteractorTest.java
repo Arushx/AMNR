@@ -177,7 +177,10 @@ class PairAnalysisInteractorTest {
     interactor.execute(new PairAnalysisInputData("KO", "PEP"));
 
     assertNull(presenter.output);
-    assertTrue(presenter.error.startsWith("Cannot compare KO and PEP"));
+    assertEquals(
+        "Cannot compare KO and PEP: their price histories don't overlap enough to measure a "
+            + "correlation.",
+        presenter.error);
   }
 
   /** In-memory stand-in for the stock list file. */

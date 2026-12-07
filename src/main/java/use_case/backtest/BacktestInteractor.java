@@ -184,7 +184,8 @@ public class BacktestInteractor implements BacktestInputBoundary {
       presenter.prepareFailView(e.getMessage());
     } catch (IllegalArgumentException | IllegalStateException e) {
       presenter.prepareFailView(
-          "Cannot backtest " + String.join(" and ", tickers) + ": " + e.getMessage());
+          "Cannot backtest " + String.join(" and ", tickers)
+              + " with the available price history.");
     }
   }
 

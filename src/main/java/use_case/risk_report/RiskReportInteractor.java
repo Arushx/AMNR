@@ -67,7 +67,8 @@ public class RiskReportInteractor implements RiskReportInputBoundary {
       presenter.prepareFailView(e.getMessage());
     } catch (IllegalArgumentException e) {
       presenter.prepareFailView(
-          "Not enough price data for " + symbol + " to measure risk (" + e.getMessage() + ").");
+          "Not enough price data for " + symbol + " to measure risk (needs at least "
+              + RiskMetrics.MIN_TRADING_DAYS + " trading days).");
     }
   }
 

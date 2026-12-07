@@ -127,7 +127,7 @@ class RiskReportInteractorTest {
     interactor.execute(new RiskReportInputData("TINY"));
 
     assertEquals(
-        "Not enough price data for TINY to measure risk (need at least 21 trading days, got 3).",
+        "Not enough price data for TINY to measure risk (needs at least 21 trading days).",
         presenter.failure);
   }
 

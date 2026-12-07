@@ -1,7 +1,7 @@
 # AMNR: Stock Terminal
 **A desktop stock terminal: search any US stock by ticker, name or plain English, track it, get alerts, see why it moved, and test trading rules on its history.**
 
-![Searching IBM: latest price, today's change and a one-month chart with its peak and dip](images/screenshots/search_ticker.png)
+![Searching IBM: latest price, today's change and a one-month chart with its peak and dip](images/screenshots/uc1_search_ticker.png)
 
 ## Team Information
 ### Team Members
@@ -148,9 +148,21 @@ All models run with Microsoft's ONNX Runtime on Windows, macOS and Linux.
 
 ---
 ## Screenshots
-| Search by company name | Search by description (Use Case 7) |
+Real screenshots of the current app, one per use case.
+
+| Use Case 1: Search Stock | Use Case 2: Watchlist |
 |---|---|
-| ![Typing "apple" lists the matching companies](images/screenshots/search_company_name.png) | ![Typing "biggest banks" lists BAC, RY, HSBC, JPM and TD](images/screenshots/semantic_search.png) |
+| ![IBM's latest price and one-month chart](images/screenshots/uc1_search_ticker.png) | ![IBM saved to the watchlist in the sidebar](images/screenshots/uc2_watchlist.png) |
+| **Use Case 3: Pair Analysis** | **Use Case 4: Explain Movement** |
+| ![KO and PEP: return correlation, normalized prices, spread z-score and daily returns](images/screenshots/uc3_pair_analysis.png) | ![IBM rose 6.4%, with a summary citing the news and FinBERT sentiment](images/screenshots/uc4_explain_movement.png) |
+| **Use Case 5: Backtest a Strategy** | **Use Case 6: Price Alert** |
+| ![Trend following on IBM: total return, versus buy and hold, trades and win rate](images/screenshots/uc5_backtest.png) | ![An alert when IBM falls to , replaying day by day](images/screenshots/uc6_price_alert.png) |
+| **Use Case 7: Semantic Search** | **Use Case 8: Risk Report** |
+| ![Typing "biggest banks" lists BAC, RY, HSBC, JPM and TD](images/screenshots/uc7_semantic_search.png) | ![IBM's volatility level, drawdowns, Value at Risk and charts](images/screenshots/uc8_risk_report.png) |
+
+Searching by company name: typing "apple" lists the matching companies.
+
+![Typing "apple" lists the matching companies](images/screenshots/search_company_name.png)
 
 ---
 ## Design Diagrams

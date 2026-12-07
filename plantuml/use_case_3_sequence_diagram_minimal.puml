@@ -1,0 +1,84 @@
+@startuml
+' Use Case 3: Pair Analysis (minimal). Main scenario: the user enters KO and PEP and clicks Analyze
+' pair. The Clean Architecture path and the analysis itself (the Pair entity) are shown call by
+' call; the helper steps, stock lookup and loading prices, are condensed into one arrow each.
+' use_case_3_sequence_diagram.puml has every call.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 3: Pair Analysis
+
+actor User
+participant "view: PairAnalysisView" as View
+participant "controller: PairAnalysisController" as Controller
+participant "interactor: PairAnalysisInteractor" as Interactor
+participant "Stock lookup\n<<StockDirectory>>" as Lookup
+participant "Price history\n<<PriceHistoryDataAccessInterface>>" as Prices
+participant "presenter: PairAnalysisPresenter" as Presenter
+participant "viewModel: PairAnalysisViewModel" as ViewModel
+
+User -> View: type "KO", "PEP" and click ANALYZE PAIR
+View -> Controller: execute("KO", "PEP")
+note right of View: in a SwingWorker, off the Swing thread
+create participant "inputData: PairAnalysisInputData" as Input
+Controller -> Input: PairAnalysisInputData("KO", "PEP")
+Controller -> Interactor: execute(inputData)
+
+' ============================== Helpers, condensed ==============================
+Interactor -> Lookup: look up "KO" and "PEP"
+Lookup --> Interactor: Coca-Cola, PepsiCo
+Interactor -> Prices: getDailyHistory("KO"), getDailyHistory("PEP")
+Prices --> Interactor: firstHistory, secondHistory
+
+' ============================== Analyze the pair ==============================
+create participant "pair: Pair" as Pair
+Interactor -> Pair: Pair(firstHistory, secondHistory)
+Pair -> Pair: align(firstHistory, secondHistory)
+note right of Pair
+  Keeps only the days both stocks
+  traded: dates, KO closes, PEP closes.
+end note
+Interactor -> Pair: getReturnsCorrelation()
+Pair -> Pair: getFirstReturns(), getSecondReturns()
+note right of Pair
+  Daily return = (close - previous close)
+  / previous close. Needs at least 3
+  shared trading days.
+end note
+Pair -> Pair: pearsonCorrelation(KO returns, PEP returns)
+Pair --> Interactor: correlation (-1 to 1)
+Interactor -> Pair: getSharedReturnCount(), getSharedDates()
+Pair --> Interactor: count, dates
+Interactor -> Pair: getFirstNormalized(), getSecondNormalized()
+note right of Pair
+  Each close / first close x 100,
+  so both price lines start at 100.
+end note
+Pair --> Interactor: normalized prices
+Interactor -> Pair: getSpreadScores()
+Pair -> Pair: spread()
+note right of Pair
+  Spread = log(KO close / PEP close) per day,
+  turned into a z-score with mean() and
+  deviation(): how unusual today's gap is.
+end note
+Pair --> Interactor: spread z-scores
+Interactor -> Pair: getFirstReturns(), getSecondReturns()
+Pair --> Interactor: daily returns (for the scatter)
+
+' ============================== Show it ==============================
+create participant "outputData: PairAnalysisOutputData" as Output
+Interactor -> Output: PairAnalysisOutputData("KO", firstName, "PEP", secondName,\ncorrelation, sharedReturnCount, sharedDates, firstNormalized,\nsecondNormalized, spreadScores, firstReturns, secondReturns)
+Interactor -> Presenter: prepareSuccessView(outputData)
+Presenter -> ViewModel: set formatted texts and chart series
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View --> User: correlation, price chart,\nspread z-score chart, returns scatter
+
+note over User, ViewModel
+  Unknown symbol: Stock lookup returns name matches and the presenter's
+  prepareUnknownSymbolView lists them. Any other problem: prepareFailView(message).
+end note
+@enduml

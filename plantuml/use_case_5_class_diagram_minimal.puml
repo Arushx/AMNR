@@ -1,0 +1,280 @@
+@startuml
+' Use Case 5: Backtest a Trading Strategy (minimal). With a strategy selected, the user types the
+' stocks it trades and runs it on their daily price history; the app shows the total return, the
+' return of buying and holding, the number of trades and the win rate.
+' Only the core backtest path. Left out: other use cases (Semantic Search, Select Strategy) and the
+' helper features around the backtest: checking symbols against the stock list (StockDirectory,
+' StockListingDataAccessInterface, company names), suggestions for unknown symbols
+' (BacktestUnknownSymbolOutputData) and the price cache (CachingPriceHistoryDataAccessObject).
+' In the code the interactor's constructor also takes the stock-list data access, and AppBuilder
+' wraps the Alpha Vantage data access in the cache.
+' Data classes show their fields; each also has a constructor and a getter per field.
+' Members are hidden when drawn (hide members); change it to "hide empty members" to show them.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, # protected, {abstract} where it applies.
+skinparam dpi 150
+skinparam nodesep 30
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide members
+
+title Use Case 5: Backtest a Trading Strategy
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class AppBuilder {
+    - strategiesViewModel : StrategiesViewModel
+    - strategies : Map<String, StrategyFactory>
+    - backtestController : BacktestController
+    + addBacktestUseCase() : AppBuilder
+    + addStrategiesTab() : AppBuilder
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class StrategiesView <<extends JPanel>> {
+    - backtestController : BacktestController
+    - viewModel : StrategiesViewModel
+    + propertyChange(event : PropertyChangeEvent) : void
+    - runBacktest() : void
+    - refresh(state : StrategiesState) : void
+  }
+  interface PropertyChangeListener <<java.beans>> {
+    + propertyChange(event : PropertyChangeEvent) : void
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class BacktestController {
+    - backtestUseCase : BacktestInputBoundary
+    + execute(strategyId : String, tickers : List<String>) : void
+  }
+  class BacktestPresenter {
+    - viewModel : StrategiesViewModel
+    + prepareSuccessView(outputData : BacktestOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  abstract class ViewModel {
+    - support : PropertyChangeSupport
+    + firePropertyChange() : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class StrategiesViewModel {
+    - state : StrategiesState
+    + getState() : StrategiesState
+    + setState(state : StrategiesState) : void
+  }
+  class StrategiesState {
+    - selectedStrategyId : String
+    - tickers : List<String>
+    - error : String
+    - resultTitle : String
+    - periodText : String
+    - totalReturnText : String
+    - buyAndHoldText : String
+    - versusBuyAndHoldText : String
+    - tradesText : String
+    - winRateText : String
+    - winDetailText : String
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface BacktestInputBoundary {
+    + execute(inputData : BacktestInputData) : void
+  }
+  class BacktestInputData {
+    - strategyId : String
+    - tickers : List<String>
+  }
+  class BacktestInteractor {
+    - strategies : Map<String, StrategyFactory>
+    - priceHistoryDataAccess : PriceHistoryDataAccessInterface
+    - presenter : BacktestOutputBoundary
+    + execute(inputData : BacktestInputData) : void
+  }
+  interface BacktestOutputBoundary {
+    + prepareSuccessView(outputData : BacktestOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class BacktestOutputData {
+    - strategyName : String
+    - tickers : List<String>
+    - startDate : LocalDate
+    - endDate : LocalDate
+    - tradingDays : int
+    - totalReturn : double
+    - buyAndHoldReturn : double
+    - tradeCount : int
+    - winningTradeCount : int
+    - winRate : double
+  }
+  interface StrategyFactory {
+    + getId() : String
+    + getName() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+  class PairTradingStrategyFactory
+  class AfterHoursStrategyFactory
+  class MomentumStrategyFactory
+  class RandomStrategyFactory
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  interface TradingStrategy {
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getTrades() : List<Trade>
+  }
+  abstract class CloseSignalStrategy {
+    # {abstract} wantsPosition(day : int, holding : boolean) : boolean
+    + getTrades() : List<Trade>
+  }
+  class PairTradingStrategy {
+    # wantsPosition(day : int, holding : boolean) : boolean
+  }
+  class MomentumStrategy {
+    # wantsPosition(day : int, holding : boolean) : boolean
+  }
+  class RandomStrategy {
+    # wantsPosition(day : int, holding : boolean) : boolean
+  }
+  class AfterHoursStrategy {
+    + getTrades() : List<Trade>
+  }
+  class Pair {
+    + getSharedDates() : List<LocalDate>
+    + getFirstCloses() : List<Double>
+    + getRollingSpreadScores(lookback : int) : List<Double>
+  }
+  class Trade {
+    - entryDate : LocalDate
+    - entryPrice : double
+    - exitDate : LocalDate
+    - exitPrice : double
+    + getReturn() : double
+    + isWin() : boolean
+  }
+  class BacktestResult {
+    - trades : List<Trade>
+    - startPrice : double
+    - endPrice : double
+    + getTotalReturn() : double
+    + getBuyAndHoldReturn() : double
+    + getTradeCount() : int
+    + getWinningTradeCount() : int
+    + getWinRate() : double
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - close : double
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class AlphaVantageStockDataAccessObject {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns so the diagram is roughly square.
+BacktestController -[hidden]down- BacktestPresenter
+ViewModel -[hidden]down- StrategiesViewModel
+BacktestInputBoundary -[hidden]down- BacktestInputData
+BacktestOutputBoundary -[hidden]down- BacktestOutputData
+PairTradingStrategyFactory -[hidden]down- MomentumStrategyFactory
+AfterHoursStrategyFactory -[hidden]down- RandomStrategyFactory
+Trade -[hidden]down- BacktestResult
+PriceHistory -[hidden]down- PricePoint
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+
+' Main component and view
+AppBuilder --> StrategiesView
+AppBuilder -[norank]-> StrategyFactory
+StrategiesView ..|> PropertyChangeListener
+StrategiesView --> BacktestController
+StrategiesView --> StrategiesViewModel
+
+' Interface adapters
+BacktestController --> BacktestInputBoundary
+BacktestController --> BacktestInputData
+BacktestPresenter ..|> BacktestOutputBoundary
+BacktestPresenter --> BacktestOutputData
+BacktestPresenter --> StrategiesViewModel
+StrategiesViewModel --|> ViewModel
+StrategiesViewModel --> StrategiesState
+
+' Application business rules
+BacktestInteractor ..|> BacktestInputBoundary
+BacktestInteractor --> BacktestInputData
+BacktestInteractor --> BacktestOutputBoundary
+BacktestInteractor --> BacktestOutputData
+BacktestInteractor --> StrategyFactory
+BacktestInteractor --> PriceHistoryDataAccessInterface
+BacktestInteractor --> TradingStrategy
+BacktestInteractor --> BacktestResult
+
+' Strategy factories: one per strategy, each builds its entity (Factory pattern)
+PairTradingStrategyFactory ..|> StrategyFactory
+AfterHoursStrategyFactory ..|> StrategyFactory
+MomentumStrategyFactory ..|> StrategyFactory
+RandomStrategyFactory ..|> StrategyFactory
+PairTradingStrategyFactory --> PairTradingStrategy
+AfterHoursStrategyFactory --> AfterHoursStrategy
+MomentumStrategyFactory --> MomentumStrategy
+RandomStrategyFactory --> RandomStrategy
+
+' Entities: CloseSignalStrategy runs the trading loop and each subclass only decides
+' wantsPosition (Template Method)
+CloseSignalStrategy ..|> TradingStrategy
+AfterHoursStrategy ..|> TradingStrategy
+PairTradingStrategy --|> CloseSignalStrategy
+MomentumStrategy --|> CloseSignalStrategy
+RandomStrategy --|> CloseSignalStrategy
+PairTradingStrategy --> Pair
+TradingStrategy --> Trade
+BacktestResult --> Trade
+Pair --> PriceHistory
+CloseSignalStrategy --> PriceHistory
+AfterHoursStrategy --> PriceHistory
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interface (Dependency Inversion); the arrow points up so
+' Data Access is drawn as the bottom layer.
+AlphaVantageStockDataAccessObject .up.|> PriceHistoryDataAccessInterface
+
+@enduml

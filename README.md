@@ -34,7 +34,7 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
 | 3 | As a retail investor, I want to determine if two stocks trade in pairs so that I can better inform my strategies. | Matteo Grassia |
 | 4 | As a retail investor, I want to relate each stock’s performance to a popular news event so that I can find out why that company’s stock price fluctuated. | Reuben Kurian Mathew |
 | 5 | As a retail investor, I want to test strategies against historical stock data so I can forecast future performance. | Matteo Grassia |
-| 6 | As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range. | Andrew Tu |
+| 6 | As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hits my desired range. | Andrew Tu |
 | 7 | As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name. | Arush Gupta |
 | 8 | As a retail investor, I want to see how volatile and risky a stock has been recently, so I can judge whether it fits how much risk I'm willing to take. | Reuben Kurian Mathew |
 
@@ -72,47 +72,48 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 4a. The ticker is not valid: the app shows "Invalid ticker" and saves nothing.
   - 4b. The database can't be reached: the app shows the error, and the list doesn't change.
 
-### Use Case 3
-- **Actor:** A retail investor.
-- **Precondition:** The app is open on the Research tab’s Pair analysis subtab.
+### Use Case 3: Pair Analysis
+- **Actor:** a retail investor (User Story 3).
+- **Precondition:** the app is open on the Research tab’s Pair analysis subtab.
 - **Trigger:** The investor enters two stocks and clicks Analyze Pair.
-- **Success:** The app shows the correlation between the stocks daily returns, how many trading days it is based on, and tree charts; normalized prizes, z-score, and scatter of their daily returns.
+- **Success outcome:** the app shows the correlation between the stocks daily returns, how many trading days it is based on, and tree charts; normalized prizes, z-score, and scatter of their daily returns.
 - **Main scenario:**
   1. The investor enters two symbols, such as ‘KO’ and ‘PEP’, and clicks Analyze Pair.
   2. The app shows both company names, the return correlation, and the three charts.
+  3. The investor reads the carts to judge wheterh the pair moves together.
 - **Extensions:**
-  - 1a.  The investor came from Search Stock (Use Case 1) with “Compare in Research”. Stock A is already filled in.
-  - 1b. A field holds a company name instead of a ticker: the app marks that field and lists matching stocks to pick from (USE CASE)
+  - 1a.  The investor came from Search Stock with “Compare in Research”. Stock A is already filled in.
+  - 1b. A field holds a company name instead of a ticker: the app marks that field and lists matching stocks to pick from.
   - 1c.  Both fields are empty, or the same stock is entered twice: the app asks for two different stocks.
   - 2a. The prices can’t be fetched, or the stocks share fewer than three trading days: the app presents the error and shows no result.
 
 
-### Use Case 4: Semantic Analysis
-- **Actor:** A retail investor.
+### Use Case 4: Semantic Analysis (Explain Movement)
+- **Actor:** A retail investor (User Story 4).
 - **Precondition:** They've searched a stock on the Watchlist tab, so its chart is showing, and they've picked a range such as 1M
 - **Trigger:** They click EXPLAIN THIS MOVE in the “Why did it move?” box
 - **Success outcome:** They see how much the stock moved, a one-paragraph summary of the news that likely caused it, and the top 3 clickable sources, each labelled Positive, Negative, or Neutral
 - **Main scenario:**
-  1. The app checks the ticker against the list of known stocks and gets the company's name
-  2. It gets the daily prices from Alpha Vantage and measures the move: % change and direction
-  3. It gets the company's news from Finnhub, from 2 days before the range starts to the end
-  4. It keeps only articles about the company and labels each one's sentiment with FinBERT
-  5. It scores the articles
-  6. It writes the summary with numbered sources and shows the top 3 with clickable links
+    1. The app checks the ticker against the list of known stocks and gets the company's name
+    2. It gets the daily prices from Alpha Vantage and measures the move: % change and direction
+    3. It gets the company's news from Finnhub, from 2 days before the range starts to the end
+    4. It keeps only articles about the company and labels each one's sentiment with FinBERT
+    5. It scores the articles
+    6. It writes the summary with numbered sources and shows the top 3 with clickable links
 - **Extensions:**
   - 3a. If news can't be loaded, the price move still shows, but with "News unavailable: ..."
   - 4a. If FinBERT can't load, the Loughran-McDonald Dictionary is used instead, and the result says which method was used
   - 4b. If no articles about the company were found, then this will be the output: "No news about this company was found for this period"
 
-### Use Case 5
-- **Actor:** A retail investor.
-- **Precondition:** The app is open on the strategies page and the user has selected a strategy.
-- **Trigger:** The investor selects ticker(s), such as ‘KO’ (‘PEP’) and presses Run Backtest.
-- **Success:** The app shows how the strategy would have done on the stock(s) daily price history: the period tested and number of trades, and the win rate.
+### Use Case 5: Backtesting Strategies
+- **Actor:** a retail investor (User Story 5).
+- **Precondition:** the app is open on the strategies tab.
+- **Trigger:** The investor picks a strategy, enters the stock symbol(s), and presses RUN BACKTEST.
+- **Success outcome:** The app shows how the strategy would have done on the stocks' past daily price histories: the period tested and number of trades, and the win rate.
 - **Main scenario:**
-  1. The investor picks a strategy, such as Pair trading. The app shows what it does and one symbol filled per stock it needs.
-  2. The investor enters the symbols, such as ‘KO’ and ‘PEP’, and clicks Run Backtest.
-  3. The app shows the strategy’s results.
+    1. The investor picks a strategy, such as Pair trading. The app shows what it does and one symbol filled per stock it needs.
+    2. The investor enters the symbols, such as ‘KO’ and ‘PEP’, and clicks Run Backtest.
+    3. The app shows the strategy’s results.
 - **Extensions:**
   - 2a. A field holds a company name or description instead of a symbol: the app marks that field and lists matching stocks to pick from.
   - 2b. A field is empty, or the same stock is entered twice: the app says what’s missing.
@@ -151,7 +152,7 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 2b. The search model can't run on this computer: the app matches the description by keywords instead.
 
 ### Use Case 8: Risk Report
-- **Actor:** A retail investor.
+- **Actor:** A retail investor (User Story 8).
 - **Precondition:** The app is open on the Research tab with the Risk subtab selected
 - **Trigger:** They type a ticker and click ANALYZE RISK (or press Enter)
 - **Success outcome:** They see the volatility level, 8 risk metric tiles, and 2 charts (daily close and drawdown from peak)
@@ -251,9 +252,9 @@ Diagrams are written in PlantUML in `plantuml/`, with rendered images in `plantu
 ### UML Class Diagram
 - Use Case 1, Search Stock: [`use_case_1_class_diagram.svg`](plantuml/images/use_case_1_class_diagram.svg) ([source](plantuml/use_case_1_class_diagram.puml))
 - Use Case 2, Watchlist: [`use_case_2_class_diagram.svg`](plantuml/images/use_case_2_class_diagram.svg) ([source](plantuml/use_case_2_class_diagram.puml))
-- Use Case 3, Pair Analysis [`use_case_3_class_diagram`](plantuml/image/use_case_3_class_diagram.svg) ([source](plantuml/use_case_3_class_diagram.puml))
+- Use Case 3, Pair Analysis [`use_case_3_class_diagram`](plantuml/images/use_case_3_class_diagram.svg) ([source](plantuml/use_case_3_class_diagram.puml))
 - Use Case 4, Semantic Analysis: [`use_case_4_class_diagram.svg`](plantuml/images/use_case_4_class_diagram.svg) ([source](plantuml/use_case_4_class_diagram.puml))
-- Use Case 5, Strategies [`use_case_5_class_diagram`](plantuml/images/use_case_5_class_diagram.svg) ([source](plantuml/use_case_5_class_diagram.puml))
+- Use Case 5, Strategies [`use_case_5_class_diagram.svg`](plantuml/images/use_case_5_class_diagram.svg) ([source](plantuml/use_case_5_class_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_class_diagram.svg`](plantuml/images/use_case_6_class_diagram.svg) ([source](plantuml/use_case_6_class_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_class_diagram.svg`](plantuml/images/use_case_7_class_diagram.svg) ([source](plantuml/use_case_7_class_diagram.puml))
 - Use Case 8, Search Stock: [`use_case_8_class_diagram.svg`](plantuml/images/use_case_8_class_diagram.svg) ([source](plantuml/use_case_8_class_diagram.puml))
@@ -264,7 +265,7 @@ Diagrams are written in PlantUML in `plantuml/`, with rendered images in `plantu
 - Use Case 2, Watchlist: [`use_case_2_sequence_diagram.svg`](plantuml/images/use_case_2_sequence_diagram.svg) ([source](plantuml/use_case_2_sequence_diagram.puml))
 - Use Case 3, Pair Analysis: [`use_case_3_sequence_diagram.svg`](plantuml/images/use_case_3_sequence_diagram.svg) ([source](plantuml/use_case_3_sequence_diagram.puml))
 - Use Case 4, Semantic Analysis: [`use_case_4_sequence_diagram.svg`](plantuml/images/use_case_4_sequence_diagram.svg) ([source](plantuml/use_case_4_sequence_diagram.puml))
-- Use Case 5, Strategies: [`use_case_5_sequence_diagram.svg`](plantuml/images/use_case_5_sequence_diagram.png) ([source](plantuml/use_case_5_sequence_diagram.puml))
+- Use Case 5, Strategies: [`use_case_5_sequence_diagram.png`](plantuml/images/use_case_5_sequence_diagram.png) ([source](plantuml/use_case_5_sequence_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_sequence_diagram.svg`](plantuml/images/use_case_6_sequence_diagram.svg) ([source](plantuml/use_case_6_sequence_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_sequence_diagram.svg`](plantuml/images/use_case_7_sequence_diagram.svg) ([source](plantuml/use_case_7_sequence_diagram.puml))
 - Use Case 8, Search Stock: [`use_case_8_sequence_diagram.svg`](plantuml/images/use_case_8_sequence_diagram.svg) ([source](plantuml/use_case_8_sequence_diagram.puml))

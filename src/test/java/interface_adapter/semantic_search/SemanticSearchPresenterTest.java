@@ -15,7 +15,7 @@ class SemanticSearchPresenterTest {
   private int notifications;
 
   SemanticSearchPresenterTest() {
-    viewModel.addListener(() -> notifications++);
+    viewModel.addPropertyChangeListener(event -> notifications++);
   }
 
   private static SemanticSearchOutputData output(SortOrder order, String fallbackReason) {

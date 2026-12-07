@@ -1,18 +1,21 @@
 package interface_adapter.semantic_search;
 
-import java.util.ArrayList;
-import java.util.List;
+import interface_adapter.ViewModel;
 
 /**
  * Holds the semantic search view's current state and tells listening views when it changes
  * (Observer).
  */
-public class SemanticSearchViewModel {
+public class SemanticSearchViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "semantic search";
 
-  private final List<SemanticSearchViewModelListener> listeners = new ArrayList<>();
   private SemanticSearchState state = new SemanticSearchState();
+
+  /** Creates the view model with an empty state. */
+  public SemanticSearchViewModel() {
+    super(VIEW_NAME);
+  }
 
   public SemanticSearchState getState() {
     return state;
@@ -20,21 +23,5 @@ public class SemanticSearchViewModel {
 
   public void setState(SemanticSearchState state) {
     this.state = state;
-  }
-
-  /**
-   * Registers a view to be told about state changes.
-   *
-   * @param listener the view to notify
-   */
-  public void addListener(SemanticSearchViewModelListener listener) {
-    listeners.add(listener);
-  }
-
-  /** Tells every listening view that the state changed, so it redraws. */
-  public void notifyStateChanged() {
-    for (SemanticSearchViewModelListener listener : listeners) {
-      listener.stateChanged();
-    }
   }
 }

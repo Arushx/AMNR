@@ -43,14 +43,14 @@ public class SemanticSearchPresenter implements SemanticSearchOutputBoundary {
     state.setResultSymbols(new ArrayList<>(outputData.getSymbols()));
     state.setError(null);
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
   public void prepareFailView(String errorMessage) {
     final SemanticSearchState state = viewModel.getState();
     state.setError(errorMessage);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   /** E.g. "Stocks about \"oil\", biggest companies first". */

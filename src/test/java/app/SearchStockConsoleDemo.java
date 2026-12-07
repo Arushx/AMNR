@@ -93,7 +93,7 @@ public class SearchStockConsoleDemo {
 
     // Stand-ins for the views: when a view model changes, print what the screen would show.
     viewModel.addPropertyChangeListener(event -> print(viewModel.getState()));
-    semanticViewModel.addListener(() -> printSemantic(semanticViewModel.getState()));
+    semanticViewModel.addPropertyChangeListener(event -> printSemantic(semanticViewModel.getState()));
 
     System.out.println(online
         ? "ONLINE: real Alpha Vantage data (2 requests per search)."

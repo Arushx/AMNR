@@ -114,9 +114,9 @@ public class StrategiesView extends JPanel implements PropertyChangeListener {
 
   @Override
   public void propertyChange(PropertyChangeEvent event) {
-    // The event carries the new state. The presenter may run on the background worker thread;
-    // Swing must be updated on the EDT.
-    final StrategiesState state = (StrategiesState) event.getNewValue();
+    // Read the state now, as the presenter left it. The presenter may run on the background
+    // worker thread; Swing must be updated on the EDT.
+    final StrategiesState state = viewModel.getState();
     SwingUtilities.invokeLater(() -> refresh(state));
   }
 

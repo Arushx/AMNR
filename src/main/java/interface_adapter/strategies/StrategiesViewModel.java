@@ -1,7 +1,6 @@
 package interface_adapter.strategies;
 
-import java.beans.PropertyChangeListener;
-import java.beans.PropertyChangeSupport;
+import interface_adapter.ViewModel;
 import java.util.List;
 import use_case.strategy.AfterHoursStrategyFactory;
 import use_case.strategy.MomentumStrategyFactory;
@@ -14,11 +13,11 @@ import use_case.strategy.RandomStrategyFactory;
  * <p>Everything that changes lives in one {@link StrategiesState}: the two presenters write the
  * chosen strategy and the backtest outcome, and the view writes the tickers as they are typed.
  * The fixed labels are the constants below. When a presenter has stored a new state it calls
- * {@link #firePropertyChanged()}, and the view, registered with {@link
- * #addPropertyChangeListener}, redraws from the state it is given. The view does no formatting
- * of its own.
+ * {@link #firePropertyChange()}, and the view, registered with {@link
+ * #addPropertyChangeListener}, redraws from {@link #getState()}. The view does no formatting of
+ * its own.
  */
-public class StrategiesViewModel {
+public class StrategiesViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "strategies";
 
@@ -49,10 +48,13 @@ public class StrategiesViewModel {
   /** Shown in a result field while there is no result. */
   public static final String NO_VALUE = "—";
 
-  private final PropertyChangeSupport support = new PropertyChangeSupport(this);
-
   // Volatile because the backtest presenter stores a new state from a background thread.
   private volatile StrategiesState state = new StrategiesState();
+
+  /** Creates the view model with no strategy chosen yet. */
+  public StrategiesViewModel() {
+    super(VIEW_NAME);
+  }
 
   /**
    * Returns the current state: the chosen strategy, the typed tickers and the last outcome.
@@ -65,22 +67,5 @@ public class StrategiesViewModel {
 
   public void setState(StrategiesState state) {
     this.state = state;
-  }
-
-  /**
-   * Tells listeners the state has changed, passing the new state as the event's new value. Fires
-   * with no old value so every call notifies, even if nothing differs from last time.
-   */
-  public void firePropertyChanged() {
-    support.firePropertyChange(VIEW_NAME, null, state);
-  }
-
-  /**
-   * Registers a listener to be told whenever {@link #firePropertyChanged()} is called.
-   *
-   * @param listener the listener, usually the view
-   */
-  public void addPropertyChangeListener(PropertyChangeListener listener) {
-    support.addPropertyChangeListener(listener);
   }
 }

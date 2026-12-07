@@ -68,7 +68,7 @@ public class BacktestPresenter implements BacktestOutputBoundary {
     state.setSuggestions(List.of(), List.of());
     state.setError(null);
     viewModel.setState(state);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -97,7 +97,7 @@ public class BacktestPresenter implements BacktestOutputBoundary {
     state.setSuggestions(labels, symbols);
     state.setError(null);
     viewModel.setState(state);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -108,7 +108,7 @@ public class BacktestPresenter implements BacktestOutputBoundary {
     state.setSuggestions(List.of(), List.of());
     state.setError(errorMessage);
     viewModel.setState(state);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   /** Formats one stock as "KO (Coca-Cola Co)", or just "KO" if the name is unknown. */

@@ -80,7 +80,7 @@ public class SearchStockPresenter implements SearchStockOutputBoundary {
     state.setError(null);
 
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -99,14 +99,14 @@ public class SearchStockPresenter implements SearchStockOutputBoundary {
     state.setError(null);
 
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
   public void prepareFailView(String errorMessage) {
     final SearchStockState state = viewModel.getState();
     state.setError(errorMessage);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override

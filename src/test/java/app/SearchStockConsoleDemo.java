@@ -92,7 +92,7 @@ public class SearchStockConsoleDemo {
             new SemanticSearchInteractor(ranker, new SemanticSearchPresenter(semanticViewModel)));
 
     // Stand-ins for the views: when a view model changes, print what the screen would show.
-    viewModel.addListener(() -> print(viewModel.getState()));
+    viewModel.addPropertyChangeListener(event -> print(viewModel.getState()));
     semanticViewModel.addListener(() -> printSemantic(semanticViewModel.getState()));
 
     System.out.println(online

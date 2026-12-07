@@ -101,7 +101,7 @@ public final class ExplainMovementSectionDemo {
             controller, viewModel, searchViewModel, watchlist::getSelectedRange));
 
     searchViewModel.setState(madeUpStock());
-    searchViewModel.notifyStateChanged();
+    searchViewModel.firePropertyChange();
 
     final JFrame frame = new JFrame("Explain movement demo (made-up data)");
     frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);

@@ -29,7 +29,7 @@ class SearchStockPresenterTest {
   private final List<PropertyChangeEvent> viewManagerEvents = new ArrayList<>();
 
   SearchStockPresenterTest() {
-    viewModel.addListener(() -> notifications++);
+    viewModel.addPropertyChangeListener(event -> notifications++);
     pairAnalysisViewModel.addPropertyChangeListener(pairEvents::add);
     viewManagerModel.addPropertyChangeListener(viewManagerEvents::add);
   }

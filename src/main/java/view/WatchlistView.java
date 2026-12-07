@@ -8,7 +8,6 @@ import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockState;
 import interface_adapter.search_stock.SearchStockViewModel;
-import interface_adapter.search_stock.SearchStockViewModelListener;
 import interface_adapter.watchlist.WatchlistController;
 import interface_adapter.watchlist.WatchlistViewModel;
 import java.awt.BorderLayout;
@@ -54,8 +53,7 @@ import view.tui.TuiPanel;
  * only reads {@link SearchStockViewModel}, {@link WatchlistViewModel}, {@link LoggedInViewModel}
  * and {@link PriceAlertViewModel}, and calls the controllers.
  */
-public class WatchlistView extends JPanel
-    implements SearchStockViewModelListener, PropertyChangeListener {
+public class WatchlistView extends JPanel implements PropertyChangeListener {
 
   /** The card name of this tab. */
   public static final String VIEW_NAME = "watchlist";
@@ -134,7 +132,7 @@ public class WatchlistView extends JPanel
     this.watchlistController = watchlistController;
     this.watchlistViewModel = watchlistViewModel;
     this.loggedInViewModel = loggedInViewModel;
-    viewModel.addListener(this);
+    viewModel.addPropertyChangeListener(this);
     watchlistViewModel.addPropertyChangeListener(this);
     loggedInViewModel.addPropertyChangeListener(this);
     priceAlertPanel =
@@ -394,12 +392,6 @@ public class WatchlistView extends JPanel
     }.execute();
   }
 
-  @Override
-  public void stateChanged() {
-    // The presenter runs on the background worker thread; Swing must be updated on the EDT.
-    SwingUtilities.invokeLater(this::refresh);
-  }
-
   /** Copies the view model onto the screen. */
   private void refresh() {
     final SearchStockState state = viewModel.getState();
@@ -481,8 +473,11 @@ public class WatchlistView extends JPanel
 
   @Override
   public void propertyChange(PropertyChangeEvent event) {
-    // Run later, so a login finishes before the watchlist use case starts.
-    if (event.getSource() == loggedInViewModel) {
+    // Presenters may run on a background worker thread; Swing must be updated on the EDT.
+    if (event.getSource() == viewModel) {
+      SwingUtilities.invokeLater(this::refresh);
+    } else if (event.getSource() == loggedInViewModel) {
+      // Run later, so a login finishes before the watchlist use case starts.
       SwingUtilities.invokeLater(this::userChanged);
     } else {
       SwingUtilities.invokeLater(this::refreshWatchlist);

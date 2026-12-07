@@ -86,7 +86,7 @@ public class PriceAlertConsoleDemo {
                   historyCache,
                   new SearchStockPresenter(
                     searchViewModel, new ViewManagerModel(), new PairAnalysisViewModel())));
-      searchViewModel.addListener(() -> printSearch(searchViewModel.getState()));
+      searchViewModel.addPropertyChangeListener(event -> printSearch(searchViewModel.getState()));
     } else {
       historyCache = new CachingPriceHistoryDataAccessObject(new MadeUpHistory());
       searchController = null;

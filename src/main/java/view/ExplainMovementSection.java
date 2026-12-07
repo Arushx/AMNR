@@ -105,7 +105,7 @@ public class ExplainMovementSection extends JPanel {
     add(sentimentSourceLabel, BorderLayout.SOUTH);
 
     viewModel.addPropertyChangeListener(event -> SwingUtilities.invokeLater(this::showResult));
-    searchViewModel.addListener(() -> SwingUtilities.invokeLater(this::reset));
+    searchViewModel.addPropertyChangeListener(event -> SwingUtilities.invokeLater(this::reset));
     reset();
   }
 

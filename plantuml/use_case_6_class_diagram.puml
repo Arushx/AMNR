@@ -1,0 +1,390 @@
+@startuml
+' Use Case 6: Set Price Target. Every class in the use case, with all fields, constructors and methods.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, ~ package-private, # protected, for static members.
+skinparam dpi 150
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 6: Set Price Target
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + main(args : String[]) : void
+  }
+  class AppBuilder {
+    - priceHistoryDataAccess : CachingPriceHistoryDataAccessObject
+    - priceAlertViewModel : PriceAlertViewModel
+    - setPriceTargetController : SetPriceTargetController
+    - simulatePriceController : SimulatePriceController
+    + addSearchStockUseCase() : AppBuilder
+    + addPriceAlertUseCases() : AppBuilder
+    + addWatchlistTab() : AppBuilder
+    + build() : JFrame
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class SetPriceTargetController {
+    - interactor : SetPriceTargetInputBoundary
+    + SetPriceTargetController(interactor : SetPriceTargetInputBoundary)
+    + execute(symbol : String, targetText : String, rising : boolean) : void
+    - parse(text : String) : double
+  }
+  class SetPriceTargetPresenter {
+    - viewModel : PriceAlertViewModel
+    + SetPriceTargetPresenter(viewModel : PriceAlertViewModel)
+    + prepareSuccessView(outputData : SetPriceTargetOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    ~ targetText(symbol : String, condition : AlertCondition, target : double) : String
+  }
+  class PriceAlertFormat <<final>> {
+    ~ RUNNING : String = "Running"
+    ~ PAUSED : String = "Paused"
+    ~ FINISHED : String = "Finished"
+    - DATE_FORMAT : DateTimeFormatter
+    - CHART_DATE_FORMAT : DateTimeFormatter
+    - PriceAlertFormat()
+    ~ money(amount : double) : String
+    ~ date(date : LocalDate) : String
+    ~ chartDate(date : LocalDate) : String
+    ~ dayText(dayNumber : int, totalDays : int) : String
+    ~ hitCountText(hitCount : int) : String
+  }
+  class PriceAlertViewModel {
+    + VIEW_NAME : String = "price alert"
+    + TITLE : String = "Price alert"
+    + TARGET_CAPTION : String = "TARGET PRICE"
+    + DIRECTION_CAPTION : String = "ALERT WHEN THE PRICE"
+    + RISES_LABEL : String = "▲ RISES TO"
+    + FALLS_LABEL : String = "▼ FALLS TO"
+    + SET_LABEL : String = "SET ALERT"
+    + SET_ON_PREFIX : String = "SET ALERT ON "
+    + SETTING_TEXT : String = "Loading price history…"
+    + NO_STOCK_TEXT : String
+    + REPLAY_HINT : String
+    + PAUSE_LABEL : String = "PAUSE"
+    + RESUME_LABEL : String = "RESUME"
+    + NEW_TARGET_LABEL : String = "NEW TARGET"
+    + BACK_LABEL : String = "BACK"
+    + HIT_TITLE : String = "TARGET HIT"
+    + TARGET_TAG_FORMAT : String = "TARGET $%,.2f"
+    + FINISHED_TEXT : String = "Replay finished."
+    + UNEXPECTED_ERROR_PREFIX : String
+    + SPEEDS : int[] = {1, 5, 20}
+    - state : PriceAlertState
+    + PriceAlertViewModel()
+    + getState() : PriceAlertState
+    + setState(state : PriceAlertState) : void
+  }
+  abstract class ViewModel {
+    + firePropertyChange() : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class PriceAlertState {
+    - symbol : String
+    - targetText : String
+    - dayText : String
+    - dateText : String
+    - chartDateText : String
+    - closeText : String
+    - rangeText : String
+    - statusText : String
+    - hitCountText : String
+    - ready : boolean
+    - running : boolean
+    - finished : boolean
+    - notification : String
+    - error : String
+    + getSymbol() : String
+    + setSymbol(symbol : String) : void
+    + getTargetText() : String
+    + setTargetText(targetText : String) : void
+    + getDayText() : String
+    + setDayText(dayText : String) : void
+    + getDateText() : String
+    + setDateText(dateText : String) : void
+    + getChartDateText() : String
+    + setChartDateText(chartDateText : String) : void
+    + getCloseText() : String
+    + setCloseText(closeText : String) : void
+    + getRangeText() : String
+    + setRangeText(rangeText : String) : void
+    + getStatusText() : String
+    + setStatusText(statusText : String) : void
+    + getHitCountText() : String
+    + setHitCountText(hitCountText : String) : void
+    + isReady() : boolean
+    + setReady(ready : boolean) : void
+    + isRunning() : boolean
+    + setRunning(running : boolean) : void
+    + isFinished() : boolean
+    + setFinished(finished : boolean) : void
+    + getNotification() : String
+    + setNotification(notification : String) : void
+    + getError() : String
+    + setError(error : String) : void
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface SetPriceTargetInputBoundary {
+    + execute(inputData : SetPriceTargetInputData) : void
+  }
+  class SetPriceTargetInputData {
+    - symbol : String
+    - targetPrice : double
+    - condition : AlertCondition
+    + SetPriceTargetInputData(symbol : String,
+    {method}      targetPrice : double,
+    {method}      condition : AlertCondition)
+    + getSymbol() : String
+    + getTargetPrice() : double
+    + getCondition() : AlertCondition
+  }
+  class SetPriceTargetInteractor {
+    ~ INVALID_TARGET : String = "Enter a positive target price."
+    ~ MISSING_SYMBOL : String = "Search for a stock first."
+    ~ MISSING_CONDITION : String
+    - historyDataAccess : PriceHistoryDataAccessInterface
+    - simulationDataAccess : PriceSimulationDataAccessInterface
+    - presenter : SetPriceTargetOutputBoundary
+    + SetPriceTargetInteractor(historyDataAccess : PriceHistoryDataAccessInterface,
+    {method}      simulationDataAccess : PriceSimulationDataAccessInterface,
+    {method}      presenter : SetPriceTargetOutputBoundary)
+    + execute(inputData : SetPriceTargetInputData) : void
+    - normalize(symbol : String) : String
+  }
+  interface SetPriceTargetOutputBoundary {
+    + prepareSuccessView(outputData : SetPriceTargetOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SetPriceTargetOutputData {
+    - symbol : String
+    - targetPrice : double
+    - condition : AlertCondition
+    - startDate : LocalDate
+    - startClose : double
+    - totalDays : int
+    + SetPriceTargetOutputData(symbol : String,
+    {method}      targetPrice : double,
+    {method}      condition : AlertCondition,
+    {method}      startDate : LocalDate,
+    {method}      startClose : double,
+    {method}      totalDays : int)
+    + getSymbol() : String
+    + getTargetPrice() : double
+    + getCondition() : AlertCondition
+    + getStartDate() : LocalDate
+    + getStartClose() : double
+    + getTotalDays() : int
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  interface PriceSimulationDataAccessInterface {
+    + save(simulation : PriceSimulation) : void
+    + get() : PriceSimulation
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+  class PriceSimulation {
+    - days : List<PricePoint>
+    - target : PriceTarget
+    - currentIndex : int
+    - status : SimulationStatus = RUNNING
+    - hitCount : int
+    + PriceSimulation(history : PriceHistory, target : PriceTarget)
+    + advance() : TargetHit
+    + pause() : void
+    + resume() : void
+    + getTarget() : PriceTarget
+    + getStartDay() : PricePoint
+    + getCurrentDay() : PricePoint
+    + getDayNumber() : int
+    + getTotalDays() : int
+    + getStatus() : SimulationStatus
+    + getHitCount() : int
+    - requireNotFinished() : void
+  }
+  enum SimulationStatus {
+    RUNNING
+    PAUSED
+    FINISHED
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class PriceTarget {
+    - symbol : String
+    - targetPrice : double
+    - condition : AlertCondition
+    + PriceTarget(symbol : String, targetPrice : double, condition : AlertCondition)
+    + getSymbol() : String
+    + getTargetPrice() : double
+    + getCondition() : AlertCondition
+    + isHitBy(day : PricePoint) : boolean
+    + checkHit(previous : PricePoint, day : PricePoint) : TargetHit
+    - isPast(price : double) : boolean
+  }
+  enum AlertCondition {
+    FROM_BELOW
+    FROM_ABOVE
+  }
+  class TargetHit {
+    - date : LocalDate
+    - type : HitType
+    - targetPrice : double
+    - previousClose : double
+    - open : double
+    + TargetHit(date : LocalDate,
+    {method}      type : HitType,
+    {method}      targetPrice : double,
+    {method}      previousClose : double,
+    {method}      open : double)
+    + getDate() : LocalDate
+    + getType() : HitType
+    + getTargetPrice() : double
+    + getPreviousClose() : double
+    + getOpen() : double
+  }
+  enum HitType {
+    INTRADAY
+    GAP
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + PriceHistory(symbol : String, points : List<PricePoint>)
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+    + isEmpty() : boolean
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+    - requireNotEmpty() : void
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + PricePoint(date : LocalDate,
+    {method}      open : double,
+    {method}      high : double,
+    {method}      low : double,
+    {method}      close : double,
+    {method}      volume : long)
+    + getDate() : LocalDate
+    + getOpen() : double
+    + getHigh() : double
+    + getLow() : double
+    + getClose() : double
+    + getVolume() : long
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class CachingPriceHistoryDataAccessObject {
+    - source : PriceHistoryDataAccessInterface
+    - cache : Map<String, PriceHistory>
+    + CachingPriceHistoryDataAccessObject(source : PriceHistoryDataAccessInterface)
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class InMemoryPriceSimulationDataAccessObject {
+    - simulation : PriceSimulation
+    + save(simulation : PriceSimulation) : void
+    + get() : PriceSimulation
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns, as the course notes do in ca.puml,
+' so the diagram is roughly screen-shaped instead of one very wide row.
+Main -[hidden]down- AppBuilder
+SetPriceTargetController -[hidden]down- SetPriceTargetPresenter
+SetPriceTargetPresenter -[hidden]down- PriceAlertFormat
+SetPriceTargetInputBoundary -[hidden]down- SetPriceTargetInputData
+SetPriceTargetInputData -[hidden]down- StockDataUnavailableException
+SetPriceTargetOutputBoundary -[hidden]down- SetPriceTargetOutputData
+PriceHistoryDataAccessInterface -[hidden]down- PriceSimulationDataAccessInterface
+PriceTarget -[hidden]down- AlertCondition
+TargetHit -[hidden]down- HitType
+PriceSimulation -[hidden]down- SimulationStatus
+PriceHistory -[hidden]down- PricePoint
+CachingPriceHistoryDataAccessObject -[hidden]down- InMemoryPriceSimulationDataAccessObject
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+
+' Main component
+Main --> AppBuilder
+AppBuilder --> PriceAlertViewModel
+AppBuilder --> SetPriceTargetController
+AppBuilder --> CachingPriceHistoryDataAccessObject
+AppBuilder --> InMemoryPriceSimulationDataAccessObject
+
+' Interface adapters
+SetPriceTargetController --> SetPriceTargetInputBoundary
+SetPriceTargetController --> SetPriceTargetInputData
+SetPriceTargetController --> AlertCondition
+SetPriceTargetPresenter ..|> SetPriceTargetOutputBoundary
+SetPriceTargetPresenter --> SetPriceTargetOutputData
+SetPriceTargetPresenter --> PriceAlertViewModel
+SetPriceTargetPresenter --> PriceAlertState
+SetPriceTargetPresenter --> PriceAlertFormat
+PriceAlertViewModel --> PriceAlertState
+PriceAlertViewModel --|> ViewModel
+
+' Application business rules
+SetPriceTargetInteractor ..|> SetPriceTargetInputBoundary
+SetPriceTargetInteractor --> SetPriceTargetOutputBoundary
+SetPriceTargetInteractor --> SetPriceTargetOutputData
+SetPriceTargetInteractor --> PriceHistoryDataAccessInterface
+SetPriceTargetInteractor --> PriceSimulationDataAccessInterface
+SetPriceTargetInteractor --> PriceTarget
+SetPriceTargetInteractor --> PriceSimulation
+
+' Enterprise business rules
+PriceTarget --> AlertCondition
+PriceTarget --> TargetHit
+TargetHit --> HitType
+PriceSimulation --> PriceTarget
+PriceSimulation --> SimulationStatus
+PriceSimulation --> PricePoint
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion)
+CachingPriceHistoryDataAccessObject ..|> PriceHistoryDataAccessInterface
+CachingPriceHistoryDataAccessObject --> PriceHistoryDataAccessInterface : source
+InMemoryPriceSimulationDataAccessObject ..|> PriceSimulationDataAccessInterface
+
+@enduml

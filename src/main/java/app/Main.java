@@ -20,6 +20,7 @@ public class Main {
           final JFrame application =
               new AppBuilder()
                   .addAuthUseCases()
+                  .addLogoutUseCase()
                   .addAuthViews()
                   .addSearchStockUseCase()
                   .addWatchlistUseCase()

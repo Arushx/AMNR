@@ -28,6 +28,8 @@ import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
+import interface_adapter.logout.LogoutController;
+import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
@@ -83,6 +85,7 @@ import use_case.explain_movement.ExtractiveMoveSummarizer;
 import use_case.explain_movement.FallbackSentimentClassifier;
 import use_case.explain_movement.LexiconSentimentClassifier;
 import use_case.login.LoginInteractor;
+import use_case.logout.LogoutInteractor;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.risk_report.RiskReportInputBoundary;
@@ -150,6 +153,7 @@ public class AppBuilder {
   private final SignupViewModel signupViewModel = new SignupViewModel();
   private LoginController loginController;
   private SignupController signupController;
+  private LogoutController logoutController;
 
   private final WatchlistViewModel watchlistViewModel = new WatchlistViewModel();
   private WatchlistController watchlistController;
@@ -212,6 +216,20 @@ public class AppBuilder {
     final LoginPresenter loginPresenter =
         new LoginPresenter(viewManagerModel, loginViewModel, loggedInViewModel);
     loginController = new LoginController(new LoginInteractor(userDataAccess, loginPresenter));
+    return this;
+  }
+
+  /**
+   * Builds the Log Out engine: presenter, interactor and controller. Uses no storage, since who is
+   * logged in lives only on screen.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addLogoutUseCase() {
+    final LogoutPresenter presenter =
+        new LogoutPresenter(
+            viewManagerModel, loggedInViewModel, loginViewModel, watchlistViewModel);
+    logoutController = new LogoutController(new LogoutInteractor(presenter));
     return this;
   }
 
@@ -425,8 +443,8 @@ public class AppBuilder {
 
   /**
    * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()},
-   * {@link #addWatchlistUseCase()} and {@link #addPriceAlertUseCases()} first, since the tab needs
-   * their controllers.
+   * {@link #addWatchlistUseCase()}, {@link #addLogoutUseCase()} and {@link
+   * #addPriceAlertUseCases()} first, since the tab needs their controllers.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalStateException if the use cases have not been added yet
@@ -441,6 +459,9 @@ public class AppBuilder {
     if (setPriceTargetController == null) {
       throw new IllegalStateException("call addPriceAlertUseCases() before addWatchlistTab()");
     }
+    if (logoutController == null) {
+      throw new IllegalStateException("call addLogoutUseCase() before addWatchlistTab()");
+    }
     watchlistView =
         new WatchlistView(
             searchStockController,
@@ -448,7 +469,7 @@ public class AppBuilder {
             watchlistController,
             watchlistViewModel,
             loggedInViewModel,
-            this::logout,
+            logoutController,
             setPriceTargetController,
             simulatePriceController,
             priceAlertViewModel);
@@ -649,26 +670,9 @@ public class AppBuilder {
     application.setContentPane(viewManager);
     application.setMinimumSize(new Dimension(1100, 720));
     application.setPreferredSize(new Dimension(1440, 900));
-    switchTo(startView);
-    return application;
-  }
-
-  /** Makes a view the active one; the view manager shows it. */
-  private void switchTo(String viewName) {
-    viewManagerModel.setActiveView(viewName);
+    viewManagerModel.setActiveView(startView);
     viewManagerModel.firePropertyChange();
-  }
-
-  /** Forgets who is logged in, clears their watchlist from the screen and shows the login. */
-  private void logout() {
-    loggedInViewModel.setUsername("");
-    loggedInViewModel.firePropertyChange();
-    watchlistViewModel.setUsername("");
-    watchlistViewModel.setSymbols(List.of());
-    watchlistViewModel.setMessage(null);
-    watchlistViewModel.setError(null);
-    watchlistViewModel.firePropertyChange();
-    switchTo(LoginViewModel.VIEW_NAME);
+    return application;
   }
 
   /** Returns the database file's path, creating the data folder if needed. */

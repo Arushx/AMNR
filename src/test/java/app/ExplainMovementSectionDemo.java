@@ -4,6 +4,7 @@ import interface_adapter.explain_movement.ExplainMovementController;
 import interface_adapter.explain_movement.ExplainMovementPresenter;
 import interface_adapter.explain_movement.ExplainMovementViewModel;
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logout.LogoutController;
 import interface_adapter.price_alert.PriceAlertViewModel;
 import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SimulatePriceController;
@@ -82,7 +83,7 @@ public final class ExplainMovementSectionDemo {
             new WatchlistController(NO_WATCHLIST),
             new WatchlistViewModel(),
             new LoggedInViewModel(),
-            () -> { },
+            new LogoutController(input -> { }),
             new SetPriceTargetController(input -> { }),
             new SimulatePriceController(input -> { }),
             new PriceAlertViewModel());

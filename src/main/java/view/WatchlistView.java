@@ -1,6 +1,7 @@
 package view;
 
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logout.LogoutController;
 import interface_adapter.price_alert.PriceAlertViewModel;
 import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SimulatePriceController;
@@ -112,7 +113,7 @@ public class WatchlistView extends JPanel
    * @param watchlistController adds, removes and loads saved stocks
    * @param watchlistViewModel the logged-in user's saved stocks
    * @param loggedInViewModel who is logged in; the watchlist reloads when it changes
-   * @param logout called when the user presses LOG OUT
+   * @param logoutController logs the user out
    * @param setTargetController starts a price alert replay
    * @param simulateController advances, pauses and resumes the replay
    * @param priceAlertViewModel the replay to display
@@ -123,7 +124,7 @@ public class WatchlistView extends JPanel
       WatchlistController watchlistController,
       WatchlistViewModel watchlistViewModel,
       LoggedInViewModel loggedInViewModel,
-      Runnable logout,
+      LogoutController logoutController,
       SetPriceTargetController setTargetController,
       SimulatePriceController simulateController,
       PriceAlertViewModel priceAlertViewModel) {
@@ -146,7 +147,7 @@ public class WatchlistView extends JPanel
 
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-    add(buildWatchlist(logout), BorderLayout.WEST);
+    add(buildWatchlist(logoutController), BorderLayout.WEST);
 
     final JPanel main = new JPanel(new BorderLayout(0, 16));
     main.setOpaque(false);
@@ -158,7 +159,7 @@ public class WatchlistView extends JPanel
     bindSlashToSearch();
   }
 
-  private JComponent buildWatchlist(Runnable logout) {
+  private JComponent buildWatchlist(LogoutController logoutController) {
     final TuiPanel panel = new TuiPanel(WatchlistViewModel.TITLE, watchlistCount);
     watchlistCount.setText(watchlistViewModel.getCountText());
 
@@ -181,7 +182,8 @@ public class WatchlistView extends JPanel
 
     final TuiButton logoutButton =
         new TuiButton(WatchlistViewModel.LOGOUT_LABEL, TuiButton.Style.GHOST);
-    logoutButton.addActionListener(event -> logout.run());
+    logoutButton.addActionListener(
+        event -> logoutController.execute(loggedInViewModel.getUsername()));
     final JPanel account = new JPanel(new BorderLayout(8, 0));
     account.setOpaque(false);
     account.add(signedInLabel, BorderLayout.CENTER);

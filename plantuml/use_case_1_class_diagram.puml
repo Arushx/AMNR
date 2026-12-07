@@ -35,8 +35,10 @@ package "Frameworks & Drivers (Main)" as FDM #lightblue {
   class AppBuilder {
     - TITLE : String = "AMNR"
     - LISTING_FILE : Path = data/listing_status.csv
+    - viewManagerModel : ViewManagerModel
     - searchStockViewModel : SearchStockViewModel
     - searchStockController : SearchStockController
+    - pairAnalysisViewModel : PairAnalysisViewModel
     - stockDataAccess : AlphaVantageStockDataAccessObject
     - listingDataAccess : FileStockListingDataAccessObject
     - priceHistoryDataAccess : CachingPriceHistoryDataAccessObject
@@ -51,7 +53,7 @@ package "Frameworks & Drivers (Main)" as FDM #lightblue {
 
 ' ============================== Frameworks & Drivers: View ==============================
 package "Frameworks & Drivers (View)" as FDV #lightblue {
-  class WatchlistView {
+  class WatchlistView <<extends JPanel, implements PropertyChangeListener>> {
     + VIEW_NAME : String = "watchlist"
     - controller : SearchStockController
     - viewModel : SearchStockViewModel
@@ -59,8 +61,14 @@ package "Frameworks & Drivers (View)" as FDV #lightblue {
     - running : boolean
     + WatchlistView(controller : SearchStockController,
     {method}      viewModel : SearchStockViewModel,
-    {method}      openInResearch : Consumer<String>)
-    + stateChanged() : void
+    {method}      watchlistController : WatchlistController,
+    {method}      watchlistViewModel : WatchlistViewModel,
+    {method}      loggedInViewModel : LoggedInViewModel,
+    {method}      logoutController : LogoutController,
+    {method}      setTargetController : SetPriceTargetController,
+    {method}      simulateController : SimulatePriceController,
+    {method}      priceAlertViewModel : PriceAlertViewModel)
+    + propertyChange(event : PropertyChangeEvent) : void
     - runSearch(query : String) : void
     - selectRange(range : String) : void
     - run(request : Runnable) : void
@@ -77,30 +85,65 @@ package "Interface Adapters" as IA #lightgreen {
     + SearchStockController(interactor : SearchStockInputBoundary)
     + execute(query : String) : void
     + execute(query : String, rangeLabel : String) : void
+    + switchToPairAnalysis(symbol : String) : void
   }
   class SearchStockPresenter {
     - AS_OF_FORMAT : DateTimeFormatter
     - DATE_FORMAT : DateTimeFormatter
     - NO_VALUE : String = "—"
     - viewModel : SearchStockViewModel
-    + SearchStockPresenter(viewModel : SearchStockViewModel)
+    - viewManagerModel : ViewManagerModel
+    - pairAnalysisViewModel : PairAnalysisViewModel
+    + SearchStockPresenter(viewModel : SearchStockViewModel,
+    {method}      viewManagerModel : ViewManagerModel,
+    {method}      pairAnalysisViewModel : PairAnalysisViewModel)
     + prepareSuccessView(outputData : SearchStockOutputData) : void
     + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
     + prepareFailView(errorMessage : String) : void
+    + switchToPairAnalysisView(symbol : String) : void
   }
   class SearchStockViewModel {
     + VIEW_NAME : String = "search stock"
     + RANGE_LABELS : List<String> = 1D, 1W, 1M, 3M, 100D
     + DEFAULT_RANGE : String = "1M"
-    - listeners : List<SearchStockViewModelListener>
+    + SEARCH_TOOLTIP : String
+    + SEARCH_KEY_HINT : String = " ENTER "
+    + SEARCHING_TEXT : String = "Searching…"
+    + UNEXPECTED_ERROR_PREFIX : String
+    + NO_MESSAGE : String = " "
+    + DETAIL_EMPTY_TEXT : String
+    + COMPARE_LABEL : String = "COMPARE IN RESEARCH"
+    + RANGE_CHANGE_CAPTION : String = "RANGE"
+    + HIGH_CAPTION : String = "HIGH"
+    + LOW_CAPTION : String = "LOW"
+    + CHART_EMPTY : String
+    + EXPLAIN_TITLE : String
+    + EXPLAIN_EMPTY_TEXT : String
     - state : SearchStockState
+    + SearchStockViewModel()
     + getState() : SearchStockState
     + setState(state : SearchStockState) : void
-    + addListener(listener : SearchStockViewModelListener) : void
-    + notifyStateChanged() : void
   }
-  interface SearchStockViewModelListener {
-    + stateChanged() : void
+  abstract class ViewModel {
+    + STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class ViewManagerModel <<shared>> {
+    - activeView : String
+    + ViewManagerModel()
+    + getActiveView() : String
+    + setActiveView(activeView : String) : void
+  }
+  class PairAnalysisViewModel <<Pair Analysis>> {
+    + VIEW_NAME : String = "pair analysis"
+    + setFirstTicker(firstTicker : String) : void
+    + fireFirstTickerChanged() : void
   }
   class SearchStockState {
     - symbol : String
@@ -152,6 +195,7 @@ package "Interface Adapters" as IA #lightgreen {
 package "Application Business Rules" as ABR #pink {
   interface SearchStockInputBoundary {
     + execute(inputData : SearchStockInputData) : void
+    + switchToPairAnalysis(symbol : String) : void
   }
   class SearchStockInputData {
     - query : String
@@ -179,6 +223,7 @@ package "Application Business Rules" as ABR #pink {
     {method}      presenter : SearchStockOutputBoundary,
     {method}      relatedStockFinder : RelatedStockFinder)
     + execute(inputData : SearchStockInputData) : void
+    + switchToPairAnalysis(symbol : String) : void
     - showStock(ticker : String, range : Period) : void
     - {static} baselineDate(history : PriceHistory, start : LocalDate) : LocalDate
     - showMatches(query : String, matches : List<StockListing>) : void
@@ -187,6 +232,7 @@ package "Application Business Rules" as ABR #pink {
     + prepareSuccessView(outputData : SearchStockOutputData) : void
     + prepareMatchesView(outputData : SearchStockMatchesOutputData) : void
     + prepareFailView(errorMessage : String) : void
+    + switchToPairAnalysisView(symbol : String) : void
   }
   class SearchStockOutputData {
     - symbol : String
@@ -250,6 +296,7 @@ package "Application Business Rules" as ABR #pink {
     + findRelated(query : String, limit : int) : List<StockListing>
   }
   class StockSuggestions <<final>> {
+    - StockSuggestions()
     + {static} of(nameMatches : List<StockListing>, finder : RelatedStockFinder,
     {method}      text : String, max : int) : List<StockListing>
   }
@@ -418,6 +465,7 @@ package "Frameworks & Drivers (Data Access)" as FD #lightblue {
 ' so the diagram is roughly screen-shaped instead of one very wide row.
 SearchStockController -[hidden]down- SearchStockPresenter
 SearchStockPresenter -[hidden]down- SearchStockViewModel
+SearchStockState -[hidden]down- ViewModel
 SearchStockInputBoundary -[hidden]down- SearchStockInputData
 SearchStockInputData -[hidden]down- StockDataUnavailableException
 SearchStockOutputBoundary -[hidden]down- SearchStockOutputData
@@ -447,7 +495,6 @@ AppBuilder --> WatchlistView
 AppBuilder --> CachingPriceHistoryDataAccessObject
 
 ' View
-WatchlistView ..|> SearchStockViewModelListener
 WatchlistView --> SearchStockController
 WatchlistView --> SearchStockViewModel
 
@@ -457,8 +504,13 @@ SearchStockController --> SearchStockInputData
 SearchStockPresenter ..|> SearchStockOutputBoundary
 SearchStockPresenter --> SearchStockOutputData
 SearchStockPresenter --> SearchStockViewModel
+SearchStockPresenter --> ViewManagerModel
+SearchStockPresenter --> PairAnalysisViewModel
 SearchStockViewModel --> SearchStockState
-SearchStockViewModel --> SearchStockViewModelListener
+' Observer: the view model inherits the property-change support; the view registers as a listener.
+SearchStockViewModel --|> ViewModel
+ViewManagerModel --|> ViewModel
+PairAnalysisViewModel --|> ViewModel
 
 ' Application business rules
 SearchStockInteractor ..|> SearchStockInputBoundary

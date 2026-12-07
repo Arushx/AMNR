@@ -31,11 +31,12 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
 |---|---|---|
 | 1 | As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look. | Arush Gupta |
 | 2 | As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time. | Andrew Tu |
-| 3 | As a retail investor, I want to determine if two stocks trade in pairs. | Matteo Grassia |
-| 4 | As a retail investor, I want to search for historical stock data so I can forecast future performance. | Matteo Grassia |
-| 5 | As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated. | Reuben Kurian Mathew |
+| 3 | As a retail investor, I want to determine if two stocks trade in pairs so that I can better inform my strategies. | Matteo Grassia |
+| 4 | As a retail investor, I want to relate each stock’s performance to a popular news event so that I can find out why that company’s stock price fluctuated. | Reuben Kurian Mathew |
+| 5 | As a retail investor, I want to test strategies against historical stock data so I can forecast future performance. | Matteo Grassia |
 | 6 | As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range. | Andrew Tu |
 | 7 | As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name. | Arush Gupta |
+| 8 | As a retail investor, I want to see how volatile and risky a stock has been recently, so I can judge whether it fits how much risk I'm willing to take. | Reuben Kurian Mathew |
 
 ---
 ## Use Cases
@@ -86,8 +87,22 @@ It runs on live market data from Alpha Vantage and Finnhub, and on AI models tha
   - 2a. The prices can’t be fetched, or the stocks share fewer than three trading days: the app presents the error and shows no result.
 
 
-### Use Case 4
-Tell the user of popular news events that occurred at the moment a specific stock peaked or dipped.
+### Use Case 4: Semantic Analysis
+- **Actor:** A retail investor.
+- **Precondition:** They've searched a stock on the Watchlist tab, so its chart is showing, and they've picked a range such as 1M
+- **Trigger:** They click EXPLAIN THIS MOVE in the “Why did it move?” box
+- **Success outcome:** They see how much the stock moved, a one-paragraph summary of the news that likely caused it, and the top 3 clickable sources, each labelled Positive, Negative, or Neutral
+- **Main scenario:**
+  1. The app checks the ticker against the list of known stocks and gets the company's name
+  2. It gets the daily prices from Alpha Vantage and measures the move: % change and direction
+  3. It gets the company's news from Finnhub, from 2 days before the range starts to the end
+  4. It keeps only articles about the company and labels each one's sentiment with FinBERT
+  5. It scores the articles
+  6. It writes the summary with numbered sources and shows the top 3 with clickable links
+- **Extensions:**
+  - 3a. If news can't be loaded, the price move still shows, but with "News unavailable: ..."
+  - 4a. If FinBERT can't load, the Loughran-McDonald Dictionary is used instead, and the result says which method was used
+  - 4b. If no articles about the company were found, then this will be the output: "No news about this company was found for this period"
 
 ### Use Case 5
 - **Actor:** A retail investor.
@@ -134,6 +149,21 @@ Tell the user of popular news events that occurred at the moment a specific stoc
 - **Extensions:**
   - 2a. Nothing is related: the app says that no stocks match.
   - 2b. The search model can't run on this computer: the app matches the description by keywords instead.
+
+### Use Case 8: Risk Report
+- **Actor:** A retail investor.
+- **Precondition:** The app is open on the Research tab with the Risk subtab selected
+- **Trigger:** They type a ticker and click ANALYZE RISK (or press Enter)
+- **Success outcome:** They see the volatility level, 8 risk metric tiles, and 2 charts (daily close and drawdown from peak)
+- **Main scenario:**
+  1. The app checks the ticker against the list of known stocks
+  2. It gets the last 100 trading days of prices, reusing any the app already cached
+  3. _RiskMetrics_ computes everything from the daily closes
+  4. The presenter formats it and the view fills the tiles and charts
+- **Extensions:**
+  - 1a. If there’s a blank ticker, output: "Enter a ticker symbol"
+  - 1b. If there’s an unknown ticker, output: "No stock has that ticker"
+  - 2a. If there’s an API error or rate limit error, then the error is shown on the status line
 
 ---
 ## Minimal Viable Product (MVP)
@@ -222,17 +252,22 @@ Diagrams are written in PlantUML in `plantuml/`, with rendered images in `plantu
 - Use Case 1, Search Stock: [`use_case_1_class_diagram.svg`](plantuml/images/use_case_1_class_diagram.svg) ([source](plantuml/use_case_1_class_diagram.puml))
 - Use Case 2, Watchlist: [`use_case_2_class_diagram.svg`](plantuml/images/use_case_2_class_diagram.svg) ([source](plantuml/use_case_2_class_diagram.puml))
 - Use Case 3, Pair Analysis [`use_case_3_class_diagram`](plantuml/image/use_case_3_class_diagram.svg) ([source](plantuml/use_case_3_class_diagram.puml))
+- Use Case 4, Semantic Analysis: [`use_case_4_class_diagram.svg`](plantuml/images/use_case_4_class_diagram.svg) ([source](plantuml/use_case_4_class_diagram.puml))
 - Use Case 5, Strategies [`use_case_5_class_diagram`](plantuml/images/use_case_5_class_diagram.svg) ([source](plantuml/use_case_5_class_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_class_diagram.svg`](plantuml/images/use_case_6_class_diagram.svg) ([source](plantuml/use_case_6_class_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_class_diagram.svg`](plantuml/images/use_case_7_class_diagram.svg) ([source](plantuml/use_case_7_class_diagram.puml))
+- Use Case 8, Search Stock: [`use_case_8_class_diagram.svg`](plantuml/images/use_case_8_class_diagram.svg) ([source](plantuml/use_case_8_class_diagram.puml))
+
 
 ### Sequence Diagrams
 - Use Case 1, Search Stock: [`use_case_1_sequence_diagram.svg`](plantuml/images/use_case_1_sequence_diagram.svg) ([source](plantuml/use_case_1_sequence_diagram.puml))
 - Use Case 2, Watchlist: [`use_case_2_sequence_diagram.svg`](plantuml/images/use_case_2_sequence_diagram.svg) ([source](plantuml/use_case_2_sequence_diagram.puml))
 - Use Case 3, Pair Analysis: [`use_case_3_sequence_diagram.svg`](plantuml/images/use_case_3_sequence_diagram.svg) ([source](plantuml/use_case_3_sequence_diagram.puml))
+- Use Case 4, Semantic Analysis: [`use_case_4_sequence_diagram.svg`](plantuml/images/use_case_4_sequence_diagram.svg) ([source](plantuml/use_case_4_sequence_diagram.puml))
 - Use Case 5, Strategies: [`use_case_5_sequence_diagram.svg`](plantuml/images/use_case_5_sequence_diagram.png) ([source](plantuml/use_case_5_sequence_diagram.puml))
 - Use Case 6, Price Alert: [`use_case_6_sequence_diagram.svg`](plantuml/images/use_case_6_sequence_diagram.svg) ([source](plantuml/use_case_6_sequence_diagram.puml))
 - Use Case 7, Semantic Search: [`use_case_7_sequence_diagram.svg`](plantuml/images/use_case_7_sequence_diagram.svg) ([source](plantuml/use_case_7_sequence_diagram.puml))
+- Use Case 8, Search Stock: [`use_case_8_sequence_diagram.svg`](plantuml/images/use_case_8_sequence_diagram.svg) ([source](plantuml/use_case_8_sequence_diagram.puml))
 
 ---
 ## How to Run

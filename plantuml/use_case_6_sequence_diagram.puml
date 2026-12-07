@@ -1,0 +1,84 @@
+@startuml
+' Use Case 6: Set Price Target. Main scenario: the user sets a target on the stock they searched.
+' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
+' participants are "name: Type", new objects appear with "create", every solid arrow is a real
+' method call from the code, and every dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 6: Set Price Target
+
+actor User
+participant "view: PriceAlertPanel" as View
+participant "controller: SetPriceTargetController" as Controller
+participant "interactor: SetPriceTargetInteractor" as Interactor
+participant "historyDataAccess: CachingPriceHistoryDataAccessObject" as History
+participant "simulationDataAccess: InMemoryPriceSimulationDataAccessObject" as SimulationData
+participant "presenter: SetPriceTargetPresenter" as Presenter
+participant "viewModel: PriceAlertViewModel" as ViewModel
+
+User -> View: enter 110.00, choose "RISES TO",\nclick "SET ALERT ON AAPL"
+View -> Controller: execute("AAPL", "110.00", true)
+note over Controller
+  rising = true, so the condition
+  is AlertCondition.FROM_BELOW.
+end note
+
+create participant "inputData: SetPriceTargetInputData" as Input
+Controller -> Input: SetPriceTargetInputData("AAPL", 110.0, FROM_BELOW)
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getSymbol()
+Input --> Interactor: "AAPL"
+Interactor -> Input: getTargetPrice()
+Input --> Interactor: 110.0
+Interactor -> Input: getCondition()
+Input --> Interactor: FROM_BELOW
+
+Interactor -> History: getDailyHistory("AAPL")
+note right of History
+  Cached by Search Stock,
+  so no second API call.
+end note
+History --> Interactor: history
+
+create participant "target: PriceTarget" as Target
+Interactor -> Target: PriceTarget("AAPL", 110.0, FROM_BELOW)
+
+create participant "simulation: PriceSimulation" as Simulation
+Interactor -> Simulation: PriceSimulation(history, target)
+Interactor -> SimulationData: save(simulation)
+
+Interactor -> Simulation: getStartDay()
+Simulation --> Interactor: start
+note over Interactor
+  symbol, targetPrice and condition come from
+  target's getters; startDate and startClose from
+  start.getDate() and start.getClose().
+end note
+Interactor -> Simulation: getTotalDays()
+Simulation --> Interactor: totalDays
+
+create participant "outputData: SetPriceTargetOutputData" as Output
+Interactor -> Output: SetPriceTargetOutputData(symbol, targetPrice,\ncondition, startDate, startClose, totalDays)
+Interactor -> Presenter: prepareSuccessView(outputData)
+
+create participant "state: PriceAlertState" as State
+Presenter -> State: PriceAlertState()
+note over Presenter
+  Reads outputData with its getters and calls
+  setSymbol, setTargetText("Alert when AAPL rises to $110.00"),
+  setDayText("Day 1 of 100"), setDateText, setChartDateText,
+  setCloseText, setStatusText("Running"), setHitCountText("0 hits"),
+  setReady(true), setRunning(true).
+end note
+Presenter -> ViewModel: setState(state)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View -> ViewModel: getState()
+ViewModel --> View: state
+
+View --> User: show the target and start the replay on day 1
+
+@enduml

@@ -1,0 +1,95 @@
+@startuml
+' Use Case 2: Watchlist. Main scenario: the logged-in user saves the stock on screen (IBM).
+' Drawn like Use Case 1's sequence diagram and the course notes: participants are "name: Type",
+' new objects appear with "create", every solid arrow is a real method call from the code,
+' and every dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 2: Add a stock to the watchlist
+
+actor User
+participant "view: WatchlistView" as View
+participant "loggedIn: LoggedInViewModel" as LoggedIn
+participant "controller: WatchlistController" as Controller
+participant "interactor: WatchlistInteractor" as Interactor
+participant "dataAccess: SqliteWatchlistDataAccessObject" as DataAccess
+participant "current: Watchlist" as Current
+participant "presenter: WatchlistPresenter" as Presenter
+participant "viewModel: WatchlistViewModel" as ViewModel
+
+User -> View: click ★ ADD TO WATCHLIST on IBM
+note over View
+  toggleWatched: IBM is not in
+  viewModel.getSymbols(), so it adds.
+end note
+View -> LoggedIn: getUsername()
+LoggedIn --> View: "demo_investor"
+View -> Controller: add("demo_investor", "IBM")
+
+create participant "inputData: WatchlistInputData" as Input
+Controller -> Input: WatchlistInputData("demo_investor", "IBM")
+Controller -> Interactor: add(inputData)
+note over Interactor
+  validate(inputData): the username is not blank
+  and Watchlist.isValidSymbol("IBM") is true.
+end note
+Interactor -> Input: getUsername()
+Input --> Interactor: "demo_investor"
+Interactor -> Input: getSymbol()
+Input --> Interactor: "IBM"
+
+Interactor -> DataAccess: findByUsername("demo_investor")
+note over DataAccess
+  SELECT symbol FROM watchlist
+  WHERE username = ? (data/amnr.db)
+end note
+create Current
+DataAccess -> Current: Watchlist("demo_investor", symbols)
+DataAccess --> Interactor: current
+Interactor -> Current: contains("IBM")
+Current --> Interactor: false
+
+Interactor -> DataAccess: addSymbol("demo_investor", "IBM")
+note over DataAccess
+  INSERT INTO watchlist (username, symbol)
+end note
+
+Interactor -> Current: withSymbol("IBM")
+Current --> Interactor: updated
+Interactor -> Current: getSymbols()
+Current --> Interactor: ["IBM"]
+
+create participant "outputData: WatchlistOutputData" as Output
+Interactor -> Output: WatchlistOutputData("demo_investor", ["IBM"], "Added IBM")
+Interactor -> Presenter: prepareSuccessView(outputData)
+
+note over Presenter
+  Reads outputData with its getters.
+end note
+Presenter -> ViewModel: setUsername("demo_investor")
+Presenter -> ViewModel: setSymbols(["IBM"])
+Presenter -> ViewModel: setMessage("Added IBM")
+Presenter -> ViewModel: setError(null)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+note over View
+  refreshWatchlist runs on the Swing thread:
+  getSymbols(), getCountText(), getMessage().
+end note
+View --> User: IBM in "My watchlist", button now ☆ REMOVE FROM WATCHLIST
+
+== Later: log out and log in again ==
+LoggedIn -> View: propertyChange(event)
+View -> Controller: view("demo_investor")
+Controller -> Interactor: view(inputData)
+Interactor -> DataAccess: findByUsername("demo_investor")
+DataAccess --> Interactor: watchlist with IBM
+Interactor -> Presenter: prepareSuccessView(outputData)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View --> User: the saved stocks are back
+
+@enduml

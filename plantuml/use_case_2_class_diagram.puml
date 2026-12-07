@@ -1,0 +1,200 @@
+@startuml
+' Use Case 2: Watchlist. The classes of the use case, with their fields, constructors and methods.
+' Styled like Use Case 1 and 6 (and the course notes): Clean Architecture layer names and colours,
+' white classes with black borders, + public, - private, ~ package-private.
+' WatchlistView only lists the members this use case uses; the rest belong to Use Cases 1 and 6.
+skinparam dpi 150
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 2: Watchlist
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class AppBuilder {
+    - DATABASE_FILE : Path = data/amnr.db
+    - watchlistViewModel : WatchlistViewModel
+    - watchlistController : WatchlistController
+    - loggedInViewModel : LoggedInViewModel
+    + addWatchlistUseCase() : AppBuilder
+    + addWatchlistTab() : AppBuilder
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class WatchlistView {
+    - watchlistController : WatchlistController
+    - watchlistViewModel : WatchlistViewModel
+    - loggedInViewModel : LoggedInViewModel
+    - watchButton : TuiButton
+    - watchlistRows : JPanel
+    + propertyChange(event : PropertyChangeEvent) : void
+    - toggleWatched() : void
+    - userChanged() : void
+    - refreshWatchlist() : void
+    - watchlistRow(symbol : String, shown : boolean) : JComponent
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FDD #lightblue {
+  class SqliteWatchlistDataAccessObject {
+    - url : String
+    - config : SQLiteConfig
+    + SqliteWatchlistDataAccessObject(dbPath : Path)
+    + findByUsername(username : String) : Watchlist
+    + addSymbol(username : String, symbol : String) : void
+    + removeSymbol(username : String, symbol : String) : void
+    - connect() : Connection
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class WatchlistController {
+    - watchlistUseCase : WatchlistInputBoundary
+    + WatchlistController(watchlistUseCase : WatchlistInputBoundary)
+    + add(username : String, symbol : String) : void
+    + remove(username : String, symbol : String) : void
+    + view(username : String) : void
+  }
+  class WatchlistPresenter {
+    - watchlistViewModel : WatchlistViewModel
+    + WatchlistPresenter(watchlistViewModel : WatchlistViewModel)
+    + prepareSuccessView(outputData : WatchlistOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class WatchlistViewModel {
+    - username : String
+    - symbols : List<String>
+    - message : String
+    - error : String
+    + WatchlistViewModel()
+    + getSymbols() : List<String>
+    + setSymbols(symbols : List<String>) : void
+    + getCountText() : String
+    + getMessage() : String
+    + setMessage(message : String) : void
+    + getError() : String
+    + setError(error : String) : void
+  }
+  abstract class ViewModel {
+    + firePropertyChange() : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class LoggedInViewModel {
+    + getUsername() : String
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface WatchlistInputBoundary {
+    + add(inputData : WatchlistInputData) : void
+    + remove(inputData : WatchlistInputData) : void
+    + view(inputData : WatchlistInputData) : void
+  }
+  class WatchlistInteractor {
+    - watchlistDataAccess : WatchlistDataAccessInterface
+    - presenter : WatchlistOutputBoundary
+    + WatchlistInteractor(watchlistDataAccess : WatchlistDataAccessInterface, presenter : WatchlistOutputBoundary)
+    + add(inputData : WatchlistInputData) : void
+    + remove(inputData : WatchlistInputData) : void
+    + view(inputData : WatchlistInputData) : void
+    - {static} validate(inputData : WatchlistInputData) : String
+    - {static} isBlank(text : String) : boolean
+  }
+  interface WatchlistOutputBoundary {
+    + prepareSuccessView(outputData : WatchlistOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class WatchlistInputData {
+    - username : String
+    - symbol : String
+    + WatchlistInputData(username : String)
+    + WatchlistInputData(username : String, symbol : String)
+    + getUsername() : String
+    + getSymbol() : String
+  }
+  class WatchlistOutputData {
+    - username : String
+    - symbols : List<String>
+    - message : String
+    + WatchlistOutputData(username : String, symbols : List<String>, message : String)
+    + getUsername() : String
+    + getSymbols() : List<String>
+    + getMessage() : String
+  }
+  interface WatchlistDataAccessInterface {
+    + findByUsername(username : String) : Watchlist
+    + addSymbol(username : String, symbol : String) : void
+    + removeSymbol(username : String, symbol : String) : void
+  }
+  class WatchlistStorageException {
+    + WatchlistStorageException(message : String)
+    + WatchlistStorageException(message : String, cause : Throwable)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class Watchlist {
+    - {static} SYMBOL_FORMAT : Pattern
+    - username : String
+    - symbols : List<String>
+    + Watchlist(username : String, symbols : List<String>)
+    + {static} isValidSymbol(raw : String) : boolean
+    + {static} normalizeSymbol(raw : String) : String
+    + getUsername() : String
+    + getSymbols() : List<String>
+    + contains(symbol : String) : boolean
+    + withSymbol(symbol : String) : Watchlist
+    + withoutSymbol(symbol : String) : Watchlist
+  }
+}
+
+' ============================== Relationships ==============================
+AppBuilder ..> WatchlistView : creates
+AppBuilder ..> SqliteWatchlistDataAccessObject : creates
+AppBuilder ..> WatchlistInteractor : creates
+
+WatchlistView --> WatchlistController
+WatchlistView --> WatchlistViewModel
+WatchlistView --> LoggedInViewModel
+
+WatchlistController --> WatchlistInputBoundary
+WatchlistController ..> WatchlistInputData : creates
+WatchlistInteractor ..|> WatchlistInputBoundary
+WatchlistInteractor --> WatchlistOutputBoundary
+WatchlistInteractor --> WatchlistDataAccessInterface
+WatchlistInteractor ..> WatchlistOutputData : creates
+WatchlistInteractor ..> Watchlist : uses
+WatchlistPresenter ..|> WatchlistOutputBoundary
+WatchlistPresenter --> WatchlistViewModel
+WatchlistViewModel --|> ViewModel
+LoggedInViewModel --|> ViewModel
+
+SqliteWatchlistDataAccessObject ..|> WatchlistDataAccessInterface
+SqliteWatchlistDataAccessObject ..> Watchlist : creates
+WatchlistDataAccessInterface ..> WatchlistStorageException : throws
+
+@enduml

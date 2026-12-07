@@ -1,0 +1,198 @@
+@startuml
+' Use Case 4: Why did the stock move? Main success scenario: on the Watchlist tab, NVDA is
+' shown with the 1M range picked, and the user clicks "EXPLAIN THIS MOVE".
+' Drawn like the course notes' sequence diagram (207-course-notes, section 8.5, and
+' plantuml/uml-seq-friend-request.puml) and the team's Use Case 1 sequence diagram:
+'   - time runs from top to bottom; each lifeline is one object, written "name: Type";
+'   - objects made during the scenario appear with "create", so their lifeline starts there;
+'   - every solid arrow is a real method call from the code, on a method the receiver's class
+'     has in plantuml/use_case_4_class_diagram.puml; every dashed arrow is what it returns.
+' Also used (standard UML "combined fragments", not covered in section 8.5):
+'   alt  = one of two paths (FinBERT works, or the dictionary is used instead);
+'   opt  = happens only if the condition holds (e.g. the data is not cached yet);
+'   loop = repeated for each item.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 260
+
+title Use Case 4: Why did the stock move? (FinBERT, with a dictionary fallback)
+
+actor User
+participant "section: ExplainMovementSection" as View
+participant "controller: ExplainMovementController" as Controller
+participant "recentInput: ExplainRecentMoveInputData" as RecentInput
+participant "recentMove: ExplainRecentMoveInteractor" as Recent
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "directory: StockDirectory" as Directory
+participant "listing: StockListing" as Listing
+participant "prices: RecentPriceHistoryCache" as Prices
+participant "alphaVantage: AlphaVantageStockDataAccessObject" as AlphaVantage
+participant "history: PriceHistory" as History
+participant "moveInput: ExplainMovementInputData" as MoveInput
+participant "explainMovement: ExplainMovementInteractor" as Explain
+participant "movement: PriceMovement" as Movement
+participant "news: CachingNewsDataAccessObject" as News
+participant "finnhub: FinnhubNewsDataAccessObject" as Finnhub
+participant "selector: EvidenceSelector" as Selector
+participant "sentiment: FallbackSentimentClassifier" as Sentiment
+participant "finbert: LazyFinbertSentimentClassifier" as Finbert
+participant "model: LocalFinbertSentimentClassifier" as Model
+participant "dictionary: LexiconSentimentClassifier" as Dictionary
+participant "labeled: LabeledArticle" as Labeled
+participant "evidence: NewsEvidence" as Evidence
+participant "summarizer: ExtractiveMoveSummarizer" as Summarizer
+participant "summary: MovementSummary" as Summary
+participant "outputData: ExplainMovementOutputData" as Output
+participant "presenter: ExplainMovementPresenter" as Presenter
+participant "state: ExplainMovementState" as State
+participant "viewModel: ExplainMovementViewModel" as ViewModel
+
+' ---------- The view hands the request to the controller ----------
+User -> View: click "EXPLAIN THIS MOVE"
+note over View
+  Reads the Watchlist's stock ("NVDA") and range ("1M"),
+  shows "Reading the news...", and runs the controller
+  on a background thread (SwingWorker).
+end note
+View -> Controller: execute("NVDA", "1M")
+create RecentInput
+Controller -> RecentInput: ExplainRecentMoveInputData("NVDA", 1 month)
+Controller -> Recent: execute(recentInput)
+
+' ---------- Step 1: from the Watchlist's stock and range to a company name and dates ----------
+Recent -> RecentInput: getSymbol()
+RecentInput --> Recent: "NVDA"
+opt the stock list has not been loaded yet
+  Recent -> Listings: getListings()
+  Listings --> Recent: listings
+  create Directory
+  Recent -> Directory: StockDirectory(listings)
+end
+Recent -> Directory: findBySymbol("NVDA")
+Directory --> Recent: listing
+
+Recent -> Prices: getDailyHistory("NVDA")
+opt not fetched in the last 10 minutes
+  Prices -> AlphaVantage: getDailyHistory("NVDA")
+  AlphaVantage --> Prices: history
+end
+Prices --> Recent: history
+Recent -> History: getLatest()
+History --> Recent: latest day (end)
+Recent -> RecentInput: getRange()
+RecentInput --> Recent: 1 month
+Recent -> Recent: baselineDate(history, end minus 1 month)
+note right of Recent: start = the last trading day\non or before that date
+
+Recent -> Listing: getName()
+Listing --> Recent: "NVIDIA Corp"
+Recent -> Sentiment: clearLastSource()
+create MoveInput
+Recent -> MoveInput: ExplainMovementInputData("NVDA", "NVIDIA Corp", start, end)
+Recent -> Explain: execute(moveInput)
+
+' ---------- Step 2: prices, news, sentiment, evidence, summary ----------
+Explain -> MoveInput: getSymbol(), getCompanyName(), getStart(), getEnd()
+MoveInput --> Explain: "NVDA", "NVIDIA Corp", start, end
+Explain -> Prices: getDailyHistory("NVDA")
+Prices --> Explain: history
+note right of Prices: fetched moments ago,\nso no API request
+Explain -> History: between(start, end)
+History --> Explain: inRange
+create Movement
+Explain -> Movement: PriceMovement.of(inRange)
+note right of Movement: % change, UP / DOWN / FLAT,\nand the biggest-move days
+
+Explain -> Movement: getStart(), getEnd()
+Movement --> Explain: start, end
+Explain -> News: getNews("NVDA", start minus 2 days, end)
+opt not saved in data/news-cache yet
+  News -> Finnhub: getNews("NVDA", start minus 2 days, end)
+  Finnhub --> News: articles
+end
+News --> Explain: articles
+
+Explain -> Selector: filterRelevant(articles, "NVDA", "NVIDIA Corp")
+Selector --> Explain: relevantArticles
+
+' ----- Sentiment: FinBERT first, the dictionary if FinBERT can't run -----
+Explain -> Sentiment: classify(relevantArticles)
+Sentiment -> Finbert: classify(relevantArticles)
+alt FinBERT can run
+  opt first use in this run of the app
+    create Model
+    Finbert -> Model: LocalFinbertSentimentClassifier.load(files)
+    note right of Finbert
+      Before loading, FinbertModelFiles downloads
+      model_quantized.onnx (111 MB) the first time ever.
+    end note
+  end
+  Finbert -> Model: classify(relevantArticles)
+  Model --> Finbert: labels
+  Finbert --> Sentiment: labels
+  note right of Sentiment: lastSource = "FinBERT"
+else FinBERT is unavailable (e.g. no internet for the first download)
+  Finbert --> Sentiment: throws SentimentUnavailableException
+  Sentiment -> Dictionary: classify(relevantArticles)
+  Dictionary --> Sentiment: labels
+  note right of Sentiment: lastSource =\n"Loughran-McDonald Master Dictionary"
+end
+Sentiment --> Explain: labels
+
+loop for each relevant article
+  create Labeled
+  Explain -> Labeled: LabeledArticle(article, label)
+end
+
+Explain -> Selector: select(labeledArticles, movement, "NVIDIA Corp")
+create Evidence
+Selector -> Evidence: NewsEvidence(selected, labeledArticles)
+Selector --> Explain: evidence
+
+Explain -> Summarizer: summarize(movement, "NVIDIA Corp", evidence)
+Summarizer -> Evidence: getRelevantCount(), getSelected(),\ngetPositiveCount(), getNegativeCount(), getNeutralCount()
+Evidence --> Summarizer: counts and the selected articles
+note right of Summarizer: picks up to 3 headlines that match\nthe direction of the move as the "drivers"
+create Summary
+Summarizer -> Summary: MovementSummary(text, sources)
+Summarizer --> Explain: summary
+Explain -> Summary: getText(), getSources()
+Summary --> Explain: text, sources
+
+create Output
+Explain -> Output: ExplainMovementOutputData("NVDA", "NVIDIA Corp", start, end,\nstartClose, endClose, changePercent, "DOWN", text, sources, "")
+note right of Explain: each source becomes an\nExplainMovementOutputData.Source
+Explain -> Presenter: prepareSuccessView(outputData)
+
+' ---------- The presenter updates the view model; the view redraws ----------
+Presenter -> Output: getSymbol(), getChangePercent(), getSummary(), getSources(), ...
+Output --> Presenter: values
+create State
+Presenter -> State: ExplainMovementState(headerText, "DOWN", summary, sourceRows, "", "")
+Presenter -> ViewModel: setState(state)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View -> ViewModel: getState()
+ViewModel --> View: state
+View -> State: getHeaderText(), getSummaryText(), getSources(), ...
+State --> View: texts and source rows
+
+' ---------- Back in step 1: show which sentiment source was used ----------
+Recent -> Sentiment: getLastSource()
+Sentiment --> Recent: "FinBERT"
+Recent -> Presenter: prepareSentimentSource("FinBERT")
+Presenter -> ViewModel: getState()
+ViewModel --> Presenter: state
+Presenter -> State: withSentimentSourceText("Sentiment: FinBERT")
+State --> Presenter: newState
+Presenter -> ViewModel: setState(newState)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View -> ViewModel: getState()
+ViewModel --> View: newState
+
+View --> User: "NVDA fell 8.4% ...", the numbered sources,\nand "Sentiment: FinBERT"
+
+@enduml

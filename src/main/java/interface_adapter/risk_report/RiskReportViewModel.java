@@ -1,19 +1,18 @@
 package interface_adapter.risk_report;
 
-import java.beans.PropertyChangeListener;
-import java.beans.PropertyChangeSupport;
+import interface_adapter.ViewModel;
 import java.util.List;
 
 /**
  * Stores everything the Risk subtab of Research displays.
  *
  * <p>The fixed texts (tile titles, chart titles, status lines) are the constants below; the
- * results are written by the presenter, which then calls {@link #firePropertyChanged()}. The view
+ * results are written by the presenter, which then calls {@link #firePropertyChange()}. The view
  * registers with {@link #addPropertyChangeListener} and redraws from the getters. It does no
  * formatting of its own. Each tile has a value (the big text) and a detail (the line under it);
  * both are {@link #NO_VALUE} / "" when there is no report.
  */
-public class RiskReportViewModel {
+public class RiskReportViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "risk report";
 
@@ -50,8 +49,6 @@ public class RiskReportViewModel {
   public static final String ANALYZING_TEXT = "Analyzing %s...";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";
 
-  private final PropertyChangeSupport support = new PropertyChangeSupport(this);
-
   private String titleText = "";
   private String statusText = "";
   private String levelKey = "";
@@ -78,6 +75,11 @@ public class RiskReportViewModel {
   private List<Double> closes = List.of();
   private List<Double> drawdowns = List.of();
   private String error;
+
+  /** Creates the view model with no report yet. */
+  public RiskReportViewModel() {
+    super(VIEW_NAME);
+  }
 
   /**
    * Returns the stock, e.g. "ACME (Acme Corp)".
@@ -332,22 +334,5 @@ public class RiskReportViewModel {
    */
   public void setError(String error) {
     this.error = error;
-  }
-
-  /**
-   * Alerts listening views that the stored information changed. The old value is null so the
-   * event fires even if nothing visibly differs (e.g. the same error twice in a row).
-   */
-  public void firePropertyChanged() {
-    support.firePropertyChange(VIEW_NAME, null, this);
-  }
-
-  /**
-   * Registers a view to be alerted when the stored information changes.
-   *
-   * @param listener usually the view
-   */
-  public void addPropertyChangeListener(PropertyChangeListener listener) {
-    support.addPropertyChangeListener(listener);
   }
 }

@@ -72,4 +72,13 @@ class SignupPresenterTest {
     assertEquals(1, signupEvents.size());
     assertTrue(viewManagerEvents.isEmpty());
   }
+
+  @Test
+  void switchToLoginChangesActiveViewOnly() {
+    presenter.switchToLoginView();
+
+    assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+    assertEquals(1, viewManagerEvents.size());
+    assertTrue(signupEvents.isEmpty());
+  }
 }

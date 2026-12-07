@@ -41,4 +41,9 @@ public class LoginInteractor implements LoginInputBoundary {
       presenter.prepareFailView(e.getMessage());
     }
   }
+
+  @Override
+  public void switchToSignupView() {
+    presenter.switchToSignupView();
+  }
 }

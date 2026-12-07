@@ -40,6 +40,11 @@ class AuthFlowTest {
             new SignupInteractor(
                 dao, new SignupPresenter(viewManagerModel, signupViewModel, loginViewModel)));
 
+    login(viewManagerModel, loginViewModel, loggedInViewModel, dao).switchToSignupView();
+    assertEquals(SignupViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+    signup.switchToLoginView();
+    assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+
     signup.execute("demo", "demo", "demo");
     assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getActiveView());
     assertEquals("demo", loginViewModel.getUsername());
@@ -48,11 +53,7 @@ class AuthFlowTest {
     assertEquals("Username already exists", signupViewModel.getError());
 
     SqliteUserDataAccessObject reopened = new SqliteUserDataAccessObject(dbPath);
-    LoginController login =
-        new LoginController(
-            new LoginInteractor(
-                reopened,
-                new LoginPresenter(viewManagerModel, loginViewModel, loggedInViewModel)));
+    LoginController login = login(viewManagerModel, loginViewModel, loggedInViewModel, reopened);
 
     login.execute("demo", "wrong");
     assertEquals("Incorrect password", loginViewModel.getError());
@@ -62,5 +63,15 @@ class AuthFlowTest {
     assertEquals(LoggedInViewModel.VIEW_NAME, viewManagerModel.getActiveView());
     assertEquals("demo", loggedInViewModel.getUsername());
     assertNull(loginViewModel.getError());
+  }
+
+  private static LoginController login(
+      ViewManagerModel viewManagerModel,
+      LoginViewModel loginViewModel,
+      LoggedInViewModel loggedInViewModel,
+      SqliteUserDataAccessObject dao) {
+    return new LoginController(
+        new LoginInteractor(
+            dao, new LoginPresenter(viewManagerModel, loginViewModel, loggedInViewModel)));
   }
 }

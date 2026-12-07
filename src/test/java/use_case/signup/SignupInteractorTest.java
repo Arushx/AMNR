@@ -16,6 +16,7 @@ class SignupInteractorTest {
   private static class RecordingPresenter implements SignupOutputBoundary {
     SignupOutputData success;
     String error;
+    boolean switchedToLogin;
 
     @Override
     public void prepareSuccessView(SignupOutputData outputData) {
@@ -25,6 +26,11 @@ class SignupInteractorTest {
     @Override
     public void prepareFailView(String errorMessage) {
       error = errorMessage;
+    }
+
+    @Override
+    public void switchToLoginView() {
+      switchedToLogin = true;
     }
   }
 
@@ -113,5 +119,14 @@ class SignupInteractorTest {
     interactor.execute(new SignupInputData("andrew tu", "pw", "pw"));
 
     assertTrue(dao.findByUsername("andrew tu").isEmpty());
+  }
+
+  @Test
+  void switchToLoginGoesThroughPresenter() {
+    interactor.switchToLoginView();
+
+    assertTrue(presenter.switchedToLogin);
+    assertNull(presenter.success);
+    assertNull(presenter.error);
   }
 }

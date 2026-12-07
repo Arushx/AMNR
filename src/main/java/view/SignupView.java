@@ -36,9 +36,8 @@ public class SignupView extends JPanel implements PropertyChangeListener {
    *
    * @param controller runs the signup use case
    * @param viewModel what the form shows
-   * @param openLogin called when the user wants to go back to the login screen
    */
-  public SignupView(SignupController controller, SignupViewModel viewModel, Runnable openLogin) {
+  public SignupView(SignupController controller, SignupViewModel viewModel) {
     super(new BorderLayout());
     this.controller = controller;
     this.viewModel = viewModel;
@@ -61,7 +60,7 @@ public class SignupView extends JPanel implements PropertyChangeListener {
 
     final TuiButton toLogin =
         new TuiButton(SignupViewModel.TO_LOGIN_BUTTON_LABEL, TuiButton.Style.GHOST);
-    toLogin.addActionListener(event -> openLogin.run());
+    toLogin.addActionListener(event -> controller.switchToLoginView());
 
     final AuthForm form = new AuthForm();
     form.addField(SignupViewModel.USERNAME_LABEL, usernameField);

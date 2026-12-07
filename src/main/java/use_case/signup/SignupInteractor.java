@@ -45,6 +45,11 @@ public class SignupInteractor implements SignupInputBoundary {
     }
   }
 
+  @Override
+  public void switchToLoginView() {
+    presenter.switchToLoginView();
+  }
+
   /** Returns the first problem with the input, or null if it is valid. */
   private static String validate(SignupInputData inputData) {
     final String username = inputData.getUsername();

@@ -31,4 +31,9 @@ public class SignupController {
   public void execute(String username, String password, String repeatPassword) {
     signupUseCase.execute(new SignupInputData(username, password, repeatPassword));
   }
+
+  /** Asks the use case to open the login screen. */
+  public void switchToLoginView() {
+    signupUseCase.switchToLoginView();
+  }
 }

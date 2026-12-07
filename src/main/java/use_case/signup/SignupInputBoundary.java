@@ -9,4 +9,7 @@ public interface SignupInputBoundary {
    * @param inputData what the user typed
    */
   void execute(SignupInputData inputData);
+
+  /** Asks to leave the signup screen for the login screen. */
+  void switchToLoginView();
 }

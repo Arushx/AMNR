@@ -227,12 +227,10 @@ public class AppBuilder {
     if (loginController == null) {
       throw new IllegalStateException("call addAuthUseCases() before addAuthViews()");
     }
-    final LoginView loginView =
-        new LoginView(loginController, loginViewModel, () -> switchTo(SignupViewModel.VIEW_NAME));
-    final SignupView signupView =
-        new SignupView(signupController, signupViewModel, () -> switchTo(LoginViewModel.VIEW_NAME));
-    viewManager.addScreen(LoginViewModel.VIEW_NAME, loginView);
-    viewManager.addScreen(SignupViewModel.VIEW_NAME, signupView);
+    viewManager.addScreen(
+        LoginViewModel.VIEW_NAME, new LoginView(loginController, loginViewModel));
+    viewManager.addScreen(
+        SignupViewModel.VIEW_NAME, new SignupView(signupController, signupViewModel));
     startView = LoginViewModel.VIEW_NAME;
     return this;
   }

@@ -2,6 +2,7 @@ package use_case.login;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ class LoginInteractorTest {
   private static class RecordingPresenter implements LoginOutputBoundary {
     LoginOutputData success;
     String error;
+    boolean switchedToSignup;
 
     @Override
     public void prepareSuccessView(LoginOutputData outputData) {
@@ -24,6 +26,11 @@ class LoginInteractorTest {
     @Override
     public void prepareFailView(String errorMessage) {
       error = errorMessage;
+    }
+
+    @Override
+    public void switchToSignupView() {
+      switchedToSignup = true;
     }
   }
 
@@ -101,5 +108,14 @@ class LoginInteractorTest {
     interactor.execute(new LoginInputData("Andrew", "pw"));
 
     assertFailedWith("Database unavailable");
+  }
+
+  @Test
+  void switchToSignupGoesThroughPresenter() {
+    interactor.switchToSignupView();
+
+    assertTrue(presenter.switchedToSignup);
+    assertNull(presenter.success);
+    assertNull(presenter.error);
   }
 }

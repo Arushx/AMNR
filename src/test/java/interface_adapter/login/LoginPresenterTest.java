@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.ViewManagerModel;
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.signup.SignupViewModel;
 import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,6 +72,16 @@ class LoginPresenterTest {
     assertEquals("Andrew", loginViewModel.getUsername());
     assertEquals(1, loginEvents.size());
     assertTrue(viewManagerEvents.isEmpty());
+    assertTrue(loggedInEvents.isEmpty());
+  }
+
+  @Test
+  void switchToSignupChangesActiveViewOnly() {
+    presenter.switchToSignupView();
+
+    assertEquals(SignupViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+    assertEquals(1, viewManagerEvents.size());
+    assertTrue(loginEvents.isEmpty());
     assertTrue(loggedInEvents.isEmpty());
   }
 }

@@ -8,7 +8,7 @@ import use_case.signup.SignupOutputData;
 /**
  * Updates the view models after a signup attempt: on success it clears the signup form, fills the
  * new username into the login form and switches to the login view; on failure it shows the error
- * on the signup view.
+ * on the signup view. It also switches back to the login view when the user asks to.
  */
 public class SignupPresenter implements SignupOutputBoundary {
 
@@ -53,5 +53,11 @@ public class SignupPresenter implements SignupOutputBoundary {
   public void prepareFailView(String errorMessage) {
     signupViewModel.setError(errorMessage);
     signupViewModel.firePropertyChange();
+  }
+
+  @Override
+  public void switchToLoginView() {
+    viewManagerModel.setActiveView(loginViewModel.getViewName());
+    viewManagerModel.firePropertyChange();
   }
 }

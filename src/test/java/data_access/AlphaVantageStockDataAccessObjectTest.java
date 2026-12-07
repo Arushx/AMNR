@@ -90,7 +90,7 @@ class AlphaVantageStockDataAccessObjectTest {
 
     StockDataUnavailableException e =
         assertThrows(StockDataUnavailableException.class, () -> dao.getQuote("IBM"));
-    assertTrue(e.getMessage().contains("daily limit reached"));
+    assertTrue(e.getMessage().contains("Limit is 25 requests a day"));
     assertThrows(StockDataUnavailableException.class, () -> dao.getDailyHistory("IBM"));
   }
 }

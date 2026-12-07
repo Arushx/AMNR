@@ -188,7 +188,6 @@ public class AppBuilder {
   private BacktestController backtestController;
 
   private WatchlistView watchlistView;
-  private PairAnalysisView pairAnalysisView;
   private ResearchView researchView;
 
   /**
@@ -277,7 +276,8 @@ public class AppBuilder {
   public AppBuilder addSearchStockUseCase() {
     connectToAlphaVantage();
 
-    final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
+    final SearchStockPresenter presenter =
+        new SearchStockPresenter(searchStockViewModel, viewManagerModel, pairAnalysisViewModel);
     final SearchStockInputBoundary interactor =
         new SearchStockInteractor(
             listingDataAccess,
@@ -445,7 +445,6 @@ public class AppBuilder {
         new WatchlistView(
             searchStockController,
             searchStockViewModel,
-            this::openInResearch,
             watchlistController,
             watchlistViewModel,
             loggedInViewModel,
@@ -468,7 +467,8 @@ public class AppBuilder {
     if (pairAnalysisController == null) {
       throw new IllegalStateException("call addPairAnalysisUseCase() before addResearchTab()");
     }
-    pairAnalysisView = new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
+    final PairAnalysisView pairAnalysisView =
+        new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
     researchView = new ResearchView();
     viewManager.addTab(ResearchView.VIEW_NAME, "Research", researchView);
     viewManager.addSubtab(
@@ -699,16 +699,5 @@ public class AppBuilder {
       }
     }
     return strategies;
-  }
-
-  /**
-   * Switches to Research's Pair analysis subtab with the ticker in Stock A; used by Watchlist's
-   * "Compare" button.
-   */
-  private void openInResearch(String ticker) {
-    if (pairAnalysisView != null) {
-      pairAnalysisView.setFirstTicker(ticker);
-      switchTo(pairAnalysisView.getViewName());
-    }
   }
 }

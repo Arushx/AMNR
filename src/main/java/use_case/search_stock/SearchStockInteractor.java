@@ -89,6 +89,11 @@ public class SearchStockInteractor implements SearchStockInputBoundary {
   }
 
   @Override
+  public void switchToPairAnalysis(String symbol) {
+    presenter.switchToPairAnalysisView(symbol);
+  }
+
+  @Override
   public void execute(SearchStockInputData inputData) {
     final String query = inputData.getQuery() == null ? "" : inputData.getQuery().trim();
     if (query.isEmpty()) {

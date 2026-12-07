@@ -14,6 +14,8 @@ import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SetPriceTargetPresenter;
 import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.price_alert.SimulatePricePresenter;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockState;
@@ -82,7 +84,8 @@ public class PriceAlertConsoleDemo {
                       Path.of("data", "listing_status.csv"), client, parser),
                   stockData,
                   historyCache,
-                  new SearchStockPresenter(searchViewModel)));
+                  new SearchStockPresenter(
+                    searchViewModel, new ViewManagerModel(), new PairAnalysisViewModel())));
       searchViewModel.addListener(() -> printSearch(searchViewModel.getState()));
     } else {
       historyCache = new CachingPriceHistoryDataAccessObject(new MadeUpHistory());

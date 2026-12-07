@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
-import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -65,7 +64,6 @@ public class WatchlistView extends JPanel
 
   private final SearchStockController controller;
   private final SearchStockViewModel viewModel;
-  private final Consumer<String> openInResearch;
   private final WatchlistController watchlistController;
   private final WatchlistViewModel watchlistViewModel;
   private final LoggedInViewModel loggedInViewModel;
@@ -111,7 +109,6 @@ public class WatchlistView extends JPanel
    *
    * @param controller starts a stock search
    * @param viewModel the search result to display
-   * @param openInResearch called with a ticker when the user wants to compare it in Research
    * @param watchlistController adds, removes and loads saved stocks
    * @param watchlistViewModel the logged-in user's saved stocks
    * @param loggedInViewModel who is logged in; the watchlist reloads when it changes
@@ -123,7 +120,6 @@ public class WatchlistView extends JPanel
   public WatchlistView(
       SearchStockController controller,
       SearchStockViewModel viewModel,
-      Consumer<String> openInResearch,
       WatchlistController watchlistController,
       WatchlistViewModel watchlistViewModel,
       LoggedInViewModel loggedInViewModel,
@@ -134,7 +130,6 @@ public class WatchlistView extends JPanel
     super(new BorderLayout(16, 16));
     this.controller = controller;
     this.viewModel = viewModel;
-    this.openInResearch = openInResearch;
     this.watchlistController = watchlistController;
     this.watchlistViewModel = watchlistViewModel;
     this.loggedInViewModel = loggedInViewModel;
@@ -260,7 +255,8 @@ public class WatchlistView extends JPanel
     watchButton.addActionListener(event -> toggleWatched());
     final TuiButton compare =
         new TuiButton(SearchStockViewModel.COMPARE_LABEL, TuiButton.Style.GHOST);
-    compare.addActionListener(event -> openInResearch.accept(symbolLabel.getText()));
+    compare.addActionListener(
+        event -> controller.switchToPairAnalysis(viewModel.getState().getSymbol()));
     final JPanel actions = TuiPanel.row(8, watchButton, compare);
     final JPanel actionsHolder = new JPanel(new BorderLayout());
     actionsHolder.setOpaque(false);

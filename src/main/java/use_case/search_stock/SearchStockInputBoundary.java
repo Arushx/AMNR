@@ -9,4 +9,11 @@ public interface SearchStockInputBoundary {
    * @param inputData what the user searched for
    */
   void execute(SearchStockInputData inputData);
+
+  /**
+   * Asks to compare a stock with another one in Pair Analysis.
+   *
+   * @param symbol the ticker of the stock being shown
+   */
+  void switchToPairAnalysis(String symbol);
 }

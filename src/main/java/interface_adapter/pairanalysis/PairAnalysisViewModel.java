@@ -15,6 +15,11 @@ import java.util.List;
 public class PairAnalysisViewModel {
 
   public static final String VIEW_NAME = "pair analysis";
+  /**
+   * The event name {@link #fireFirstTickerChanged()} uses, so the view fills Stock A only when
+   * asked to and not on every result.
+   */
+  public static final String FIRST_TICKER_PROPERTY = "first ticker";
   /** The label of this view's pill on the Research tab. */
   public static final String SUBTAB_TITLE = "Pair analysis";
 
@@ -42,6 +47,7 @@ public class PairAnalysisViewModel {
 
   private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
+  private String firstTicker = "";
   private String pairText = "";
   private String correlationText = "";
   private String detailText = "";
@@ -61,6 +67,19 @@ public class PairAnalysisViewModel {
   private List<Double> spreadScores = List.of();
   private List<Double> firstReturns = List.of();
   private List<Double> secondReturns = List.of();
+
+  /**
+   * Returns the ticker to put in the Stock A field, e.g. from "Compare in Research".
+   *
+   * @return the ticker, or "" when none was given
+   */
+  public String getFirstTicker() {
+    return firstTicker;
+  }
+
+  public void setFirstTicker(String firstTicker) {
+    this.firstTicker = firstTicker;
+  }
 
   /**
    * Returns the stocks that were compared, e.g. "KO (Coca-Cola Co) &amp; PEP (PepsiCo Inc)".
@@ -331,6 +350,14 @@ public class PairAnalysisViewModel {
    */
   public void firePropertyChanged() {
     support.firePropertyChange(VIEW_NAME, null, this);
+  }
+
+  /**
+   * Alerts listening views that {@link #getFirstTicker()} changed, under {@link
+   * #FIRST_TICKER_PROPERTY}.
+   */
+  public void fireFirstTickerChanged() {
+    support.firePropertyChange(FIRST_TICKER_PROPERTY, null, this);
   }
 
   /**

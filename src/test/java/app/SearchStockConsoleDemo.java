@@ -9,6 +9,8 @@ import data_access.FileStockListingDataAccessObject;
 import data_access.MiniLmModelFiles;
 import data_access.OnnxTextEmbedder;
 import data_access.ResourceStockProfileDataAccessObject;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockState;
@@ -81,7 +83,8 @@ public class SearchStockConsoleDemo {
     final SearchStockController controller =
         new SearchStockController(
             new SearchStockInteractor(
-                listings, dataAccess, dataAccess, new SearchStockPresenter(viewModel), ranker));
+                listings, dataAccess, dataAccess, new SearchStockPresenter(
+                    viewModel, new ViewManagerModel(), new PairAnalysisViewModel()), ranker));
 
     final SemanticSearchViewModel semanticViewModel = new SemanticSearchViewModel();
     final SemanticSearchController semanticController =

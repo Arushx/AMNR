@@ -1,0 +1,524 @@
+@startuml
+' Use Case 3: Pair Analysis (detailed). The user enters two stocks; the app shows how closely their
+' daily returns move together (correlation), their prices side by side, the z-score of their price
+' spread and a scatter of their daily returns.
+' Every class of the use case, with its fields, constructors and methods. Parts that belong to other
+' use cases are left out: Semantic Search (Use Case 7) suggestions, so PairAnalysisInteractor is
+' shown with its three-argument constructor, and filling in Stock A from Search Stock (Use Case 1).
+' Members are hidden when drawn (hide members); change it to "hide empty members" to show them.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, ~ package-private, # protected, {static} where it applies.
+skinparam dpi 150
+skinparam nodesep 30
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide members
+
+title Use Case 3: Pair Analysis
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + main(args : String[]) : void
+  }
+  class AppBuilder {
+    - LISTING_FILE : Path = data/listing_status.csv
+    - viewManager : ViewManager
+    - listingDataAccess : FileStockListingDataAccessObject
+    - priceHistoryDataAccess : CachingPriceHistoryDataAccessObject
+    - pairAnalysisViewModel : PairAnalysisViewModel
+    - pairAnalysisController : PairAnalysisController
+    - researchView : ResearchView
+    + addPairAnalysisUseCase() : AppBuilder
+    + addResearchTab() : AppBuilder
+    + build() : JFrame
+    - connectToAlphaVantage() : void
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class PairAnalysisView <<extends JPanel>> {
+    - BLANK : String = " "
+    - controller : PairAnalysisController
+    - viewModel : PairAnalysisViewModel
+    - firstField : JTextField
+    - secondField : JTextField
+    - firstHint : JLabel
+    - secondHint : JLabel
+    - computeButton : TuiButton
+    - correlationLabel : JLabel
+    - pairLabel : JLabel
+    - detailText : JTextArea
+    - errorLabel : JLabel
+    - priceChart : LineChart
+    - spreadChart : LineChart
+    - scatterChart : ScatterChart
+    - suggestionsMenu : SuggestionMenu
+    - running : boolean
+    + PairAnalysisView(controller : PairAnalysisController,
+    {method}      viewModel : PairAnalysisViewModel)
+    + getViewName() : String
+    + propertyChange(event : PropertyChangeEvent) : void
+    - buildSearchRow() : JComponent
+    - buildResultRow() : JComponent
+    - buildChartGrid() : JComponent
+    - runAnalysis() : void
+    - refresh() : void
+    - refreshCharts() : void
+  }
+  interface PropertyChangeListener <<java.beans>> {
+    + propertyChange(event : PropertyChangeEvent) : void
+  }
+  class ResearchView <<extends JPanel>> {
+    + VIEW_NAME : String = "research"
+    + addSubtab(key : String, title : String, view : JComponent) : void
+    + showSubtab(key : String) : void
+  }
+  class ViewManager {
+    + addTab(key : String, title : String, view : JComponent) : void
+    + addSubtab(tabKey : String, host : ResearchView, key : String,
+    {method}      title : String, view : JComponent) : void
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class PairAnalysisController {
+    - pairAnalysisUseCase : PairAnalysisInputBoundary
+    + PairAnalysisController(pairAnalysisUseCase : PairAnalysisInputBoundary)
+    + execute(firstTicker : String, secondTicker : String) : void
+  }
+  class PairAnalysisPresenter {
+    - DATE_FORMAT : DateTimeFormatter = "dd MMM uuuu"
+    - viewModel : PairAnalysisViewModel
+    + PairAnalysisPresenter(viewModel : PairAnalysisViewModel)
+    + prepareSuccessView(outputData : PairAnalysisOutputData) : void
+    + prepareUnknownSymbolView(outputData : PairAnalysisUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    - clearResult() : void
+    - {static} describe(ticker : String, name : String) : String
+    - {static} unknownSymbolMessage(symbol : String, hasSuggestions : boolean) : String
+    - {static} labels(symbols : List<String>, names : List<String>) : List<String>
+  }
+  abstract class ViewModel {
+    + STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class PairAnalysisViewModel {
+    + VIEW_NAME : String = "pair analysis"
+    + SUBTAB_TITLE : String = "Pair analysis"
+    + FIRST_TICKER_LABEL : String = "Stock A"
+    + SECOND_TICKER_LABEL : String = "Stock B"
+    + ANALYZE_BUTTON_LABEL : String = "ANALYZE PAIR"
+    + CALCULATING_TEXT : String = "Calculating…"
+    + CORRELATION_LABEL : String = "Return correlation"
+    + PRICE_CHART_TITLE : String
+    + SPREAD_CHART_TITLE : String = "Spread z-score"
+    + RETURNS_CHART_TITLE : String = "Daily returns"
+    + NO_VALUE : String = "—"
+    - pairText : String
+    - correlationText : String
+    - detailText : String
+    - error : String
+    - firstSymbolError : String
+    - secondSymbolError : String
+    - firstSuggestionLabels : List<String>
+    - firstSuggestionSymbols : List<String>
+    - secondSuggestionLabels : List<String>
+    - secondSuggestionSymbols : List<String>
+    - firstLegendText : String
+    - secondLegendText : String
+    - returnsAxesText : String
+    - chartDateLabels : List<String>
+    - firstNormalized : List<Double>
+    - secondNormalized : List<Double>
+    - spreadScores : List<Double>
+    - firstReturns : List<Double>
+    - secondReturns : List<Double>
+    + PairAnalysisViewModel()
+    + getPairText() : String
+    + setPairText(pairText : String) : void
+    + getCorrelationText() : String
+    + setCorrelationText(correlationText : String) : void
+    + getDetailText() : String
+    + setDetailText(detailText : String) : void
+    + getError() : String
+    + setError(error : String) : void
+    + getFirstSymbolError() : String
+    + setFirstSymbolError(firstSymbolError : String) : void
+    + getSecondSymbolError() : String
+    + setSecondSymbolError(secondSymbolError : String) : void
+    + getFirstSuggestionLabels() : List<String>
+    + getFirstSuggestionSymbols() : List<String>
+    + setFirstSuggestions(labels : List<String>, symbols : List<String>) : void
+    + getSecondSuggestionLabels() : List<String>
+    + getSecondSuggestionSymbols() : List<String>
+    + setSecondSuggestions(labels : List<String>, symbols : List<String>) : void
+    + getFirstLegendText() : String
+    + getSecondLegendText() : String
+    + getReturnsAxesText() : String
+    + setChartLabels(firstLegendText : String, secondLegendText : String,
+    {method}      returnsAxesText : String) : void
+    + getChartDateLabels() : List<String>
+    + getFirstNormalized() : List<Double>
+    + getSecondNormalized() : List<Double>
+    + getSpreadScores() : List<Double>
+    + getFirstReturns() : List<Double>
+    + getSecondReturns() : List<Double>
+    + setCharts(chartDateLabels : List<String>,
+    {method}      firstNormalized : List<Double>,
+    {method}      secondNormalized : List<Double>,
+    {method}      spreadScores : List<Double>,
+    {method}      firstReturns : List<Double>,
+    {method}      secondReturns : List<Double>) : void
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface PairAnalysisInputBoundary {
+    + execute(inputData : PairAnalysisInputData) : void
+  }
+  class PairAnalysisInputData {
+    - firstTicker : String
+    - secondTicker : String
+    + PairAnalysisInputData(firstTicker : String, secondTicker : String)
+    + getFirstTicker() : String
+    + getSecondTicker() : String
+  }
+  class PairAnalysisInteractor {
+    ~ MAX_SUGGESTIONS : int = 5
+    - listingDataAccess : StockListingDataAccessInterface
+    - priceHistoryDataAccess : PriceHistoryDataAccessInterface
+    - presenter : PairAnalysisOutputBoundary
+    - directory : StockDirectory
+    + PairAnalysisInteractor(listingDataAccess : StockListingDataAccessInterface,
+    {method}      priceHistoryDataAccess : PriceHistoryDataAccessInterface,
+    {method}      presenter : PairAnalysisOutputBoundary)
+    + execute(inputData : PairAnalysisInputData) : void
+    - suggest(stocks : StockDirectory, text : String) : List<StockListing>
+    - {static} symbols(listings : List<StockListing>) : List<String>
+    - {static} names(listings : List<StockListing>) : List<String>
+    - getDirectory() : StockDirectory
+    - {static} normalize(ticker : String) : String
+  }
+  interface PairAnalysisOutputBoundary {
+    + prepareSuccessView(outputData : PairAnalysisOutputData) : void
+    + prepareUnknownSymbolView(outputData : PairAnalysisUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class PairAnalysisOutputData {
+    - firstTicker : String
+    - firstName : String
+    - secondTicker : String
+    - secondName : String
+    - correlation : double
+    - sharedReturnCount : int
+    - sharedDates : List<LocalDate>
+    - firstNormalized : List<Double>
+    - secondNormalized : List<Double>
+    - spreadScores : List<Double>
+    - firstReturns : List<Double>
+    - secondReturns : List<Double>
+    + PairAnalysisOutputData(firstTicker : String,
+    {method}      firstName : String,
+    {method}      secondTicker : String,
+    {method}      secondName : String,
+    {method}      correlation : double,
+    {method}      sharedReturnCount : int,
+    {method}      sharedDates : List<LocalDate>,
+    {method}      firstNormalized : List<Double>,
+    {method}      secondNormalized : List<Double>,
+    {method}      spreadScores : List<Double>,
+    {method}      firstReturns : List<Double>,
+    {method}      secondReturns : List<Double>)
+    + getFirstTicker() : String
+    + getFirstName() : String
+    + getSecondTicker() : String
+    + getSecondName() : String
+    + getCorrelation() : double
+    + getSharedReturnCount() : int
+    + getSharedDates() : List<LocalDate>
+    + getFirstNormalized() : List<Double>
+    + getSecondNormalized() : List<Double>
+    + getSpreadScores() : List<Double>
+    + getFirstReturns() : List<Double>
+    + getSecondReturns() : List<Double>
+  }
+  class PairAnalysisUnknownSymbolOutputData {
+    - firstSymbol : String
+    - secondSymbol : String
+    - firstUnknown : boolean
+    - secondUnknown : boolean
+    - firstSuggestedSymbols : List<String>
+    - firstSuggestedNames : List<String>
+    - secondSuggestedSymbols : List<String>
+    - secondSuggestedNames : List<String>
+    + PairAnalysisUnknownSymbolOutputData(firstSymbol : String, secondSymbol : String,
+    {method}      firstUnknown : boolean, secondUnknown : boolean)
+    + PairAnalysisUnknownSymbolOutputData(firstSymbol : String,
+    {method}      secondSymbol : String,
+    {method}      firstUnknown : boolean,
+    {method}      secondUnknown : boolean,
+    {method}      firstSuggestedSymbols : List<String>,
+    {method}      firstSuggestedNames : List<String>,
+    {method}      secondSuggestedSymbols : List<String>,
+    {method}      secondSuggestedNames : List<String>)
+    + getFirstSymbol() : String
+    + getSecondSymbol() : String
+    + isFirstUnknown() : boolean
+    + isSecondUnknown() : boolean
+    + getFirstSuggestedSymbols() : List<String>
+    + getFirstSuggestedNames() : List<String>
+    + getSecondSuggestedSymbols() : List<String>
+    + getSecondSuggestedNames() : List<String>
+  }
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class Pair {
+    - NORMALIZED_START : double = 100.0
+    - MIN_SHARED_DATES : int = 3
+    - firstHistory : PriceHistory
+    - secondHistory : PriceHistory
+    - aligned : AlignedCloses
+    + Pair(firstHistory : PriceHistory, secondHistory : PriceHistory)
+    + getFirstTicker() : String
+    + getSecondTicker() : String
+    + getFirstHistory() : PriceHistory
+    + getSecondHistory() : PriceHistory
+    + getSharedReturnCount() : int
+    + getReturnsCorrelation() : double
+    + getSharedDates() : List<LocalDate>
+    + getFirstNormalized() : List<Double>
+    + getSecondNormalized() : List<Double>
+    + getSpreadScores() : List<Double>
+    + getRollingSpreadScores(lookback : int) : List<Double>
+    + getFirstCloses() : List<Double>
+    + getSecondCloses() : List<Double>
+    + getFirstReturns() : List<Double>
+    + getSecondReturns() : List<Double>
+    - {static} align(firstHistory : PriceHistory, secondHistory : PriceHistory) : AlignedCloses
+    - {static} normalize(closes : List<Double>) : List<Double>
+    - {static} returns(closes : List<Double>) : List<Double>
+    - {static} pearsonCorrelation(x : List<Double>, y : List<Double>) : double
+    - spread() : List<Double>
+    - {static} deviation(values : List<Double>, mean : double) : double
+    - {static} standardize(value : double, mean : double, deviation : double) : double
+    - {static} mean(values : List<Double>) : double
+  }
+  class "Pair.AlignedCloses" as AlignedCloses <<static nested>> {
+    - dates : List<LocalDate>
+    - firstCloses : List<Double>
+    - secondCloses : List<Double>
+  }
+  class StockDirectory {
+    - NO_MATCH : int = Integer.MAX_VALUE
+    - listings : List<StockListing>
+    - bySymbol : Map<String, StockListing>
+    + StockDirectory(listings : List<StockListing>)
+    + findBySymbol(symbol : String) : StockListing
+    + searchByName(query : String, limit : int) : List<StockListing>
+    - {static} rank(listing : StockListing, text : String) : int
+  }
+  class StockListing {
+    - symbol : String
+    - name : String
+    - exchange : String
+    + StockListing(symbol : String, name : String, exchange : String)
+    + getSymbol() : String
+    + getName() : String
+    + getExchange() : String
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + PriceHistory(symbol : String, points : List<PricePoint>)
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+    + isEmpty() : boolean
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+    - requireNotEmpty() : void
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + PricePoint(date : LocalDate,
+    {method}      open : double,
+    {method}      high : double,
+    {method}      low : double,
+    {method}      close : double,
+    {method}      volume : long)
+    + getDate() : LocalDate
+    + getOpen() : double
+    + getHigh() : double
+    + getLow() : double
+    + getClose() : double
+    + getVolume() : long
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class CachingPriceHistoryDataAccessObject <<Decorator>> {
+    - source : PriceHistoryDataAccessInterface
+    - quoteSource : QuoteDataAccessInterface
+    - cache : Map<String, PriceHistory>
+    - quotes : Map<String, Quote>
+    + CachingPriceHistoryDataAccessObject(source : PriceHistoryDataAccessInterface)
+    + CachingPriceHistoryDataAccessObject(source : PriceHistoryDataAccessInterface,
+    {method}      quoteSource : QuoteDataAccessInterface)
+    + getDailyHistory(symbol : String) : PriceHistory
+    + getQuote(symbol : String) : Quote
+  }
+  class FileStockListingDataAccessObject {
+    - file : Path
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    - cached : List<StockListing>
+    + FileStockListingDataAccessObject(file : Path,
+    {method}      client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getListings() : List<StockListing>
+    - loadCsv() : String
+  }
+  class AlphaVantageStockDataAccessObject {
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    + AlphaVantageStockDataAccessObject(client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getQuote(symbol : String) : Quote
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class AlphaVantageClient {
+    + AlphaVantageClient(apiKey : String)
+    + fetchDailyTimeSeries(symbol : String) : JSONObject
+    + fetchListingStatus() : String
+  }
+  class AlphaVantageParser {
+    + parseDailyHistory(json : JSONObject) : PriceHistory
+    + parseListings(csv : String) : List<StockListing>
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns so the diagram is roughly square.
+Main -[hidden]down- AppBuilder
+PropertyChangeListener -[hidden]down- ResearchView
+ResearchView -[hidden]down- ViewManager
+PairAnalysisController -[hidden]down- PairAnalysisPresenter
+ViewModel -[hidden]down- PairAnalysisViewModel
+PairAnalysisInputBoundary -[hidden]down- PairAnalysisInputData
+PairAnalysisOutputBoundary -[hidden]down- PairAnalysisOutputData
+PairAnalysisOutputData -[hidden]down- PairAnalysisUnknownSymbolOutputData
+StockListingDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+PriceHistoryDataAccessInterface -[hidden]down- StockDataUnavailableException
+StockDirectory -[hidden]down- StockListing
+PriceHistory -[hidden]down- PricePoint
+CachingPriceHistoryDataAccessObject -[hidden]down- FileStockListingDataAccessObject
+AlphaVantageClient -[hidden]down- AlphaVantageParser
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+' AppBuilder's "builds" arrows are -[norank]-> so they don't decide where classes are placed.
+
+' Main component
+Main --> AppBuilder
+AppBuilder --> PairAnalysisView
+AppBuilder --> ResearchView
+AppBuilder --> ViewManager
+AppBuilder -[norank]-> PairAnalysisViewModel
+AppBuilder -[norank]-> PairAnalysisController
+AppBuilder -[norank]-> CachingPriceHistoryDataAccessObject
+AppBuilder -[norank]-> FileStockListingDataAccessObject
+
+' View
+PairAnalysisView ..|> PropertyChangeListener
+PairAnalysisView --> PairAnalysisController
+PairAnalysisView --> PairAnalysisViewModel
+ViewManager --> ResearchView
+
+' Interface adapters
+PairAnalysisController --> PairAnalysisInputBoundary
+PairAnalysisController --> PairAnalysisInputData
+PairAnalysisPresenter ..|> PairAnalysisOutputBoundary
+PairAnalysisPresenter --> PairAnalysisOutputData
+PairAnalysisPresenter --> PairAnalysisUnknownSymbolOutputData
+PairAnalysisPresenter --> PairAnalysisViewModel
+PairAnalysisViewModel --|> ViewModel
+ViewModel --> PropertyChangeListener
+
+' Application business rules
+PairAnalysisInteractor ..|> PairAnalysisInputBoundary
+PairAnalysisInteractor --> PairAnalysisInputData
+PairAnalysisInteractor --> PairAnalysisOutputBoundary
+PairAnalysisInteractor --> PairAnalysisOutputData
+PairAnalysisInteractor --> PairAnalysisUnknownSymbolOutputData
+PairAnalysisInteractor --> StockListingDataAccessInterface
+PairAnalysisInteractor --> PriceHistoryDataAccessInterface
+PairAnalysisInteractor --> StockDataUnavailableException
+PairAnalysisInteractor --> StockDirectory
+PairAnalysisInteractor --> Pair
+
+' Enterprise business rules
+Pair --> PriceHistory
+Pair *-- AlignedCloses
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion); the arrows point up so
+' Data Access is drawn as the bottom layer.
+FileStockListingDataAccessObject .up.|> StockListingDataAccessInterface
+FileStockListingDataAccessObject --> AlphaVantageClient
+FileStockListingDataAccessObject --> AlphaVantageParser
+AlphaVantageStockDataAccessObject .up.|> PriceHistoryDataAccessInterface
+AlphaVantageStockDataAccessObject --> AlphaVantageClient
+AlphaVantageStockDataAccessObject --> AlphaVantageParser
+
+' The cache implements the interface it wraps (Decorator). AppBuilder hands it the Alpha Vantage
+' data access as its source, but it only knows the interface.
+CachingPriceHistoryDataAccessObject .up.|> PriceHistoryDataAccessInterface
+CachingPriceHistoryDataAccessObject o-up-> PriceHistoryDataAccessInterface : source
+
+@enduml

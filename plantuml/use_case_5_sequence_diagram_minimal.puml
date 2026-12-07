@@ -1,0 +1,107 @@
+@startuml
+' Use Case 5: Backtest a Trading Strategy (minimal). Main scenario: with Pair trading already
+' selected, the user types KO and PEP and runs the backtest. The Clean Architecture path and the
+' strategy (factory, Pair, PairTradingStrategy, trades and BacktestResult) are shown call by call;
+' the helper steps, stock lookup and loading prices, are condensed into one arrow each.
+' use_case_5_sequence_diagram.puml has every call.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 5: Backtest a Trading Strategy
+
+actor User
+participant "view: StrategiesView" as View
+participant "controller: BacktestController" as Controller
+participant "interactor: BacktestInteractor" as Interactor
+participant "factory: PairTradingStrategyFactory" as Factory
+participant "Stock lookup\n<<StockDirectory, Semantic Search>>" as Lookup
+participant "Price history\n<<PriceHistoryDataAccessInterface>>" as Prices
+participant "presenter: BacktestPresenter" as Presenter
+participant "viewModel: StrategiesViewModel" as ViewModel
+
+note over User, View
+  Pair trading is already selected.
+end note
+
+User -> View: type "KO", "PEP" and click ▶ RUN BACKTEST
+View -> Controller: execute("pair_trading", ["KO", "PEP"])
+note right of View: in a SwingWorker, off the Swing thread
+create participant "inputData: BacktestInputData" as Input
+Controller -> Input: BacktestInputData("pair_trading", ["KO", "PEP"])
+Controller -> Interactor: execute(inputData)
+
+' ============================== Pick the strategy ==============================
+note over Interactor
+  strategies.get("pair_trading") gives
+  the PairTradingStrategyFactory.
+end note
+Interactor -> Factory: getStockLabels()
+Factory --> Interactor: ["Traded stock", "Reference stock"]
+note over Interactor
+  Checks there is one ticker
+  per stock label, with no repeats.
+end note
+
+' ============================== Helpers, condensed ==============================
+Interactor -> Lookup: look up "KO" and "PEP"
+Lookup --> Interactor: Coca-Cola, PepsiCo
+Interactor -> Prices: getDailyHistory("KO"), getDailyHistory("PEP")
+Prices --> Interactor: koHistory, pepHistory
+
+' ============================== Build the strategy ==============================
+Interactor -> Factory: create([koHistory, pepHistory])
+create participant "pair: Pair" as Pair
+Factory -> Pair: Pair(koHistory, pepHistory)
+note over Pair
+  Aligns the two histories on the
+  dates both stocks traded.
+end note
+create participant "strategy: PairTradingStrategy" as Strategy
+Factory -> Strategy: PairTradingStrategy(pair)
+Strategy -> Pair: getSharedDates(), getFirstCloses()
+Pair --> Strategy: dates, KO closes
+Strategy -> Pair: getRollingSpreadScores(20)
+Pair --> Strategy: z-scores of the KO/PEP price spread
+Factory --> Interactor: strategy
+
+' ============================== Run the strategy ==============================
+Interactor -> Strategy: getCloses()
+Strategy --> Interactor: closes
+Interactor -> Strategy: getTrades()
+loop each trading day (CloseSignalStrategy.simulate)
+  Strategy -> Strategy: wantsPosition(day, holding)
+  note right of Strategy
+    Buy when the z-score drops below -2.0
+    (KO unusually cheap next to PEP); sell once
+    it is back above -0.5. Each buy and sell
+    becomes one Trade(entry, exit).
+  end note
+end
+Strategy --> Interactor: trades : List<Trade>
+
+' ============================== Score it ==============================
+create participant "result: BacktestResult" as Result
+Interactor -> Result: BacktestResult(trades, first close, last close)
+Interactor -> Strategy: getDates()
+Strategy --> Interactor: dates
+Interactor -> Result: getTotalReturn(), getBuyAndHoldReturn(),\ngetTradeCount(), getWinningTradeCount(), getWinRate()
+Result --> Interactor: totals
+
+' ============================== Show it ==============================
+Interactor -> Factory: getId(), getName()
+Factory --> Interactor: "pair_trading", "Pair trading"
+create participant "outputData: BacktestOutputData" as Output
+Interactor -> Output: BacktestOutputData("pair_trading", "Pair trading", tickers,\nnames, startDate, endDate, tradingDays, totalReturn,\nbuyAndHoldReturn, tradeCount, winningTradeCount, winRate)
+Interactor -> Presenter: prepareSuccessView(outputData)
+Presenter -> ViewModel: setState(formatted state)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+View --> User: total return, vs buy & hold, trades, win rate
+
+note over User, ViewModel
+  Unknown symbol: Stock lookup returns suggestions and the presenter's
+  prepareUnknownSymbolView lists them. Any other problem: prepareFailView(message).
+end note
+@enduml

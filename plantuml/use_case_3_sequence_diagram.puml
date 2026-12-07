@@ -1,0 +1,164 @@
+@startuml
+' Use Case 3: Pair Analysis (detailed). Main scenario: on the Research tab's Pair analysis subtab the
+' user enters KO as Stock A and PEP as Stock B and clicks Analyze pair; the app shows the return
+' correlation, normalized prices, the spread z-score and a scatter of daily returns.
+' Every call is shown. Parts of other use cases (Semantic Search suggestions, filling in Stock A
+' from Search Stock) are left out. use_case_3_sequence_diagram_minimal.puml is the short version.
+' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
+' participants are "name: Type", new objects appear with "create", every solid arrow is a real
+' method call from the code, and every dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 3: Pair Analysis
+
+actor User
+participant "view: PairAnalysisView" as View
+participant "controller: PairAnalysisController" as Controller
+participant "interactor: PairAnalysisInteractor" as Interactor
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "priceHistoryDataAccess: CachingPriceHistoryDataAccessObject" as Prices
+participant "source: AlphaVantageStockDataAccessObject" as AlphaVantage
+participant "presenter: PairAnalysisPresenter" as Presenter
+participant "viewModel: PairAnalysisViewModel" as ViewModel
+
+' ============================== 1. Enter the stocks ==============================
+User -> View: type "KO" (Stock A) and "PEP" (Stock B)
+User -> View: click ANALYZE PAIR
+View -> View: runAnalysis()
+note over View
+  Locks the button, shows "Calculating…", reads
+  both fields on the Swing thread, then starts a
+  SwingWorker so the network calls run off it.
+end note
+View -> Controller: execute("KO", "PEP")
+create participant "inputData: PairAnalysisInputData" as Input
+Controller -> Input: PairAnalysisInputData("KO", "PEP")
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getFirstTicker()
+Input --> Interactor: "KO"
+Interactor -> Input: getSecondTicker()
+Input --> Interactor: "PEP"
+note over Interactor
+  normalize: trim and upper-case.
+  Both empty would call
+  prepareFailView("Enter two ticker symbols.").
+end note
+
+' ============================== 2. Check the symbols ==============================
+Interactor -> Interactor: getDirectory()
+Interactor -> Listings: getListings()
+note right of Listings
+  Read from data/listing_status.csv
+  (downloaded once from Alpha Vantage).
+end note
+Listings --> Interactor: listings
+create participant "directory: StockDirectory" as Directory
+Interactor -> Directory: StockDirectory(listings)
+Interactor -> Directory: findBySymbol("KO")
+Directory --> Interactor: firstListing (The Coca-Cola Company)
+Interactor -> Directory: findBySymbol("PEP")
+Directory --> Interactor: secondListing (PepsiCo Inc)
+note over Interactor
+  Both are known and different,
+  so no suggestions are needed.
+end note
+
+' ============================== 3. Load the prices ==============================
+Interactor -> Prices: getDailyHistory("KO")
+alt KO not cached yet
+  Prices -> AlphaVantage: getDailyHistory("KO")
+  note right of AlphaVantage
+    AlphaVantageClient.fetchDailyTimeSeries
+    then AlphaVantageParser.parseDailyHistory
+    (TIME_SERIES_DAILY, ~100 trading days).
+  end note
+  AlphaVantage --> Prices: KO history
+end
+Prices --> Interactor: firstHistory : PriceHistory
+Interactor -> Prices: getDailyHistory("PEP")
+alt PEP not cached yet
+  Prices -> AlphaVantage: getDailyHistory("PEP")
+  AlphaVantage --> Prices: PEP history
+end
+Prices --> Interactor: secondHistory : PriceHistory
+
+' ============================== 4. Analyze the pair ==============================
+create participant "pair: Pair" as Pair
+Interactor -> Pair: Pair(firstHistory, secondHistory)
+Pair -> Pair: align(firstHistory, secondHistory)
+note right of Pair
+  Walks both histories by date and keeps only the
+  days both stocks traded (AlignedCloses: dates,
+  KO closes, PEP closes).
+end note
+Interactor -> Pair: getReturnsCorrelation()
+Pair -> Pair: getFirstReturns(), getSecondReturns()
+note right of Pair
+  returns(closes): each day's change,
+  (close - previous close) / previous close.
+  Needs at least 3 shared dates.
+end note
+Pair -> Pair: pearsonCorrelation(KO returns, PEP returns)
+Pair --> Interactor: correlation
+Interactor -> Pair: getFirstTicker(), getSecondTicker()
+Pair --> Interactor: "KO", "PEP"
+Interactor -> Pair: getSharedReturnCount(), getSharedDates()
+Pair --> Interactor: count, dates
+Interactor -> Pair: getFirstNormalized(), getSecondNormalized()
+note right of Pair
+  normalize(closes): each close / first close x 100,
+  so both lines start at 100.
+end note
+Pair --> Interactor: KO and PEP normalized prices
+Interactor -> Pair: getSpreadScores()
+Pair -> Pair: spread()
+note right of Pair
+  spread = log(KO close / PEP close) per day;
+  each value standardized with mean() and
+  deviation() into a z-score.
+end note
+Pair --> Interactor: spread z-scores
+Interactor -> Pair: getFirstReturns(), getSecondReturns()
+Pair --> Interactor: KO and PEP daily returns
+
+' ============================== 5. Show the result ==============================
+note over Interactor
+  Company names come from the listings found in step 2:
+  firstListing.getName(), secondListing.getName().
+end note
+create participant "outputData: PairAnalysisOutputData" as Output
+Interactor -> Output: PairAnalysisOutputData("KO", firstName, "PEP", secondName,\ncorrelation, sharedReturnCount, sharedDates, firstNormalized,\nsecondNormalized, spreadScores, firstReturns, secondReturns)
+Interactor -> Presenter: prepareSuccessView(outputData)
+note over Presenter
+  Formats the strings and copies the series:
+  setPairText("KO (The Coca-Cola Company) & PEP (PepsiCo Inc)"),
+  setCorrelationText (4 decimals), setDetailText("Based on N daily
+  returns…"), setChartLabels, setCharts(date labels "dd MMM uuuu",
+  normalized prices, spread scores, returns); clears suggestions
+  and errors.
+end note
+Presenter -> ViewModel: setPairText(...), setCorrelationText(...), setDetailText(...)
+Presenter -> ViewModel: setChartLabels(...), setCharts(...)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+note over View
+  SwingUtilities.invokeLater(this::refresh):
+  the screen is updated on the Swing thread.
+  The worker's done() unlocks the button.
+end note
+View -> View: refresh(), refreshCharts()
+View -> ViewModel: getPairText(), getCorrelationText(), getSpreadScores(), ...
+ViewModel --> View: display strings and chart series
+View --> User: correlation, normalized price chart,\nspread z-score chart and returns scatter
+
+note over User, ViewModel
+  Extensions (all through the same PairAnalysisPresenter):
+  - A field holds something that isn't a symbol, e.g. "coca cola": StockDirectory.searchByName
+    gives suggestions and prepareUnknownSymbolView shows them under that field.
+  - Both fields empty, only one filled, the same stock twice, prices unavailable, or fewer than
+    three shared trading days: prepareFailView(message).
+end note
+@enduml

@@ -1,0 +1,156 @@
+@startuml
+' Use Case 5: Backtest a Trading Strategy. Main scenario: on the Strategies tab, with Pair trading
+' already selected, the user types KO as the traded stock and PEP as the reference stock and runs
+' the backtest. Selecting the strategy (the Select Strategy engine) happens before and is not shown.
+' Drawn like the course notes' sequence diagram (207-course-notes/plantuml/uml-seq-friend-request.puml):
+' participants are "name: Type", new objects appear with "create", every solid arrow is a real
+' method call from the code, and every dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 5: Backtest a Trading Strategy
+
+actor User
+participant "view: StrategiesView" as View
+participant "backtestController: BacktestController" as Controller
+participant "backtestInteractor: BacktestInteractor" as Interactor
+participant "factory: PairTradingStrategyFactory" as Factory
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "priceHistoryDataAccess: CachingPriceHistoryDataAccessObject" as Prices
+participant "backtestPresenter: BacktestPresenter" as Presenter
+participant "viewModel: StrategiesViewModel" as ViewModel
+
+' ============================== Before: a strategy is selected ==============================
+note over User, View
+  Pair trading is already selected: StrategiesState holds
+  selectedStrategyId = "pair_trading" and two ticker fields,
+  "Traded stock" and "Reference stock".
+end note
+
+' ============================== 1. Type the stocks ==============================
+User -> View: type "KO" and "PEP"
+note over View
+  storeTickers() writes what is typed into the
+  state as the user types (viewModel.setState).
+end note
+
+' ============================== 2. Run the backtest ==============================
+User -> View: click ▶ RUN BACKTEST
+View -> View: runBacktest()
+note over View
+  Locks the form, shows "Running backtest…", reads
+  strategyId and tickers from the state, then starts
+  a SwingWorker so the network calls run off the Swing thread.
+end note
+View -> Controller: execute("pair_trading", ["KO", "PEP"])
+create participant "inputData: BacktestInputData" as Input
+Controller -> Input: BacktestInputData("pair_trading", ["KO", "PEP"])
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getStrategyId()
+Input --> Interactor: "pair_trading"
+note over Interactor
+  strategies.get("pair_trading") gives the
+  PairTradingStrategyFactory. An unknown id would
+  call prepareFailView("Choose a strategy to backtest.").
+end note
+Interactor -> Factory: getStockLabels()
+Factory --> Interactor: ["Traded stock", "Reference stock"]
+Interactor -> Input: getTickers()
+Input --> Interactor: ["KO", "PEP"]
+note over Interactor
+  normalize: trim and upper-case. Checks one ticker per
+  stock label, at least one filled in, and no repeats.
+end note
+
+Interactor -> Interactor: lookUp(["KO", "PEP"])
+Interactor -> Listings: getListings()
+note right of Listings
+  Read from data/listing_status.csv
+  (downloaded once from Alpha Vantage).
+end note
+Listings --> Interactor: listings
+create participant "directory: StockDirectory" as Directory
+Interactor -> Directory: StockDirectory(listings)
+Interactor -> Directory: findBySymbol("KO")
+Directory --> Interactor: KO listing (The Coca-Cola Company)
+Interactor -> Directory: findBySymbol("PEP")
+Directory --> Interactor: PEP listing (PepsiCo Inc)
+note over Interactor
+  Both are known symbols, so no suggestions are needed.
+end note
+
+Interactor -> Prices: getDailyHistory("KO")
+note right of Prices
+  Cached per symbol; on a miss it asks the
+  AlphaVantageStockDataAccessObject (TIME_SERIES_DAILY).
+end note
+Prices --> Interactor: koHistory : PriceHistory
+Interactor -> Prices: getDailyHistory("PEP")
+Prices --> Interactor: pepHistory : PriceHistory
+
+Interactor -> Factory: create([koHistory, pepHistory])
+create participant "pair: Pair" as Pair
+Factory -> Pair: Pair(koHistory, pepHistory)
+note over Pair
+  Aligns the two histories on the
+  dates both stocks traded.
+end note
+create participant "strategy: PairTradingStrategy" as Strategy
+Factory -> Strategy: PairTradingStrategy(pair)
+Strategy -> Pair: getSharedDates(), getFirstCloses()
+Pair --> Strategy: dates, KO closes
+Strategy -> Pair: getRollingSpreadScores(20)
+Pair --> Strategy: scores
+Factory --> Interactor: strategy
+
+Interactor -> Strategy: getCloses()
+Strategy --> Interactor: closes
+Interactor -> Strategy: getTrades()
+note over Strategy
+  CloseSignalStrategy.simulate(): day by day, buys when
+  wantsPosition (z-score < -2.0) and sells when the score
+  is back above -0.5, making one Trade per round trip.
+end note
+Strategy --> Interactor: trades : List<Trade>
+
+create participant "result: BacktestResult" as Result
+Interactor -> Result: BacktestResult(trades, first close, last close)
+Interactor -> Strategy: getDates()
+Strategy --> Interactor: dates
+Interactor -> Result: getTotalReturn(), getBuyAndHoldReturn(),\ngetTradeCount(), getWinningTradeCount(), getWinRate()
+Result --> Interactor: totals
+
+create participant "outputData: BacktestOutputData" as Output
+Interactor -> Output: BacktestOutputData("pair_trading", "Pair trading", tickers,\nnames, startDate, endDate, tradingDays, totalReturn,\nbuyAndHoldReturn, tradeCount, winningTradeCount, winRate)
+Interactor -> Presenter: prepareSuccessView(outputData)
+create participant "state: StrategiesState" as State
+Presenter -> State: StrategiesState(viewModel.getState())
+note over Presenter
+  Formats the strings: setResultTitle("Pair trading · KO (The
+  Coca-Cola Company) vs PEP (PepsiCo Inc)"), setPeriodText,
+  setTotalReturnText, setBuyAndHoldText,
+  setVersusBuyAndHoldText, setTradesText, setWinRateText,
+  setWinDetailText; clears errors and suggestions.
+end note
+Presenter -> ViewModel: setState(state)
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+note over View
+  SwingUtilities.invokeLater(() -> refresh(state)):
+  the screen is updated on the Swing thread. The
+  worker's done() unlocks the form.
+end note
+View -> View: refresh(state)
+View --> User: total return, vs buy & hold,\ntrades and win rate
+
+note over User, ViewModel
+  Extensions (all through the same BacktestPresenter):
+  - A field holds a name or description, e.g. "coca cola": prepareUnknownSymbolView with
+    suggestions from StockDirectory.searchByName, or StockSuggestions asking StockRanker (Use Case 7).
+    Picking one runs the backtest again.
+  - Missing, repeated or wrong number of tickers, prices unavailable (StockDataUnavailableException),
+    or fewer than two shared closes: prepareFailView(message).
+end note
+@enduml

@@ -1,0 +1,238 @@
+@startuml
+' Use Case 3: Pair Analysis (minimal). The user enters two stocks; the app shows how closely their
+' daily returns move together (correlation), their prices side by side, the z-score of their price
+' spread and a scatter of their daily returns.
+' Only the classes of this use case and the shared types it uses directly. Key members only; data
+' classes show their fields (each also has a constructor and a getter per field). Exceptions and
+' the parts of other use cases (Semantic Search suggestions, filling in Stock A from Search Stock)
+' are left out. use_case_3_class_diagram.puml has every class and member.
+' Members are hidden when drawn (hide members); change it to "hide empty members" to show them.
+' Styled like the course notes (207-course-notes/plantuml/ca.puml and uml-accounts.puml):
+' the same Clean Architecture layer names and colours, white classes with black borders,
+' + public, - private, # protected.
+skinparam dpi 150
+skinparam nodesep 30
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide members
+
+title Use Case 3: Pair Analysis
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class AppBuilder {
+    - pairAnalysisViewModel : PairAnalysisViewModel
+    - pairAnalysisController : PairAnalysisController
+    + addPairAnalysisUseCase() : AppBuilder
+    + addResearchTab() : AppBuilder
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class PairAnalysisView <<extends JPanel>> {
+    - controller : PairAnalysisController
+    - viewModel : PairAnalysisViewModel
+    + propertyChange(event : PropertyChangeEvent) : void
+    - runAnalysis() : void
+    - refresh() : void
+  }
+  interface PropertyChangeListener <<java.beans>> {
+    + propertyChange(event : PropertyChangeEvent) : void
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class PairAnalysisController {
+    - pairAnalysisUseCase : PairAnalysisInputBoundary
+    + execute(firstTicker : String, secondTicker : String) : void
+  }
+  class PairAnalysisPresenter {
+    - viewModel : PairAnalysisViewModel
+    + prepareSuccessView(outputData : PairAnalysisOutputData) : void
+    + prepareUnknownSymbolView(outputData : PairAnalysisUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  abstract class ViewModel {
+    - support : PropertyChangeSupport
+    + firePropertyChange() : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class PairAnalysisViewModel {
+    - pairText : String
+    - correlationText : String
+    - detailText : String
+    - error : String
+    - chartDateLabels : List<String>
+    - firstNormalized : List<Double>
+    - secondNormalized : List<Double>
+    - spreadScores : List<Double>
+    - firstReturns : List<Double>
+    - secondReturns : List<Double>
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface PairAnalysisInputBoundary {
+    + execute(inputData : PairAnalysisInputData) : void
+  }
+  class PairAnalysisInputData {
+    - firstTicker : String
+    - secondTicker : String
+  }
+  class PairAnalysisInteractor {
+    - listingDataAccess : StockListingDataAccessInterface
+    - priceHistoryDataAccess : PriceHistoryDataAccessInterface
+    - presenter : PairAnalysisOutputBoundary
+    + execute(inputData : PairAnalysisInputData) : void
+  }
+  interface PairAnalysisOutputBoundary {
+    + prepareSuccessView(outputData : PairAnalysisOutputData) : void
+    + prepareUnknownSymbolView(outputData : PairAnalysisUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class PairAnalysisOutputData {
+    - firstTicker : String
+    - firstName : String
+    - secondTicker : String
+    - secondName : String
+    - correlation : double
+    - sharedReturnCount : int
+    - sharedDates : List<LocalDate>
+    - firstNormalized : List<Double>
+    - secondNormalized : List<Double>
+    - spreadScores : List<Double>
+    - firstReturns : List<Double>
+    - secondReturns : List<Double>
+  }
+  class PairAnalysisUnknownSymbolOutputData {
+    - firstSymbol : String
+    - secondSymbol : String
+    - firstUnknown : boolean
+    - secondUnknown : boolean
+    - firstSuggestedSymbols : List<String>
+    - secondSuggestedSymbols : List<String>
+  }
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class Pair {
+    - firstHistory : PriceHistory
+    - secondHistory : PriceHistory
+    + getReturnsCorrelation() : double
+    + getSharedReturnCount() : int
+    + getSharedDates() : List<LocalDate>
+    + getFirstNormalized() : List<Double>
+    + getSecondNormalized() : List<Double>
+    + getSpreadScores() : List<Double>
+    + getFirstReturns() : List<Double>
+    + getSecondReturns() : List<Double>
+  }
+  class StockDirectory {
+    + findBySymbol(symbol : String) : StockListing
+    + searchByName(query : String, limit : int) : List<StockListing>
+  }
+  class StockListing {
+    - symbol : String
+    - name : String
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+  }
+  class PricePoint {
+    - date : LocalDate
+    - close : double
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class FileStockListingDataAccessObject {
+    + getListings() : List<StockListing>
+  }
+  class CachingPriceHistoryDataAccessObject <<Decorator>> {
+    - source : PriceHistoryDataAccessInterface
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class AlphaVantageStockDataAccessObject {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns so the diagram is roughly square.
+PairAnalysisController -[hidden]down- PairAnalysisPresenter
+ViewModel -[hidden]down- PairAnalysisViewModel
+PairAnalysisInputBoundary -[hidden]down- PairAnalysisInputData
+PairAnalysisOutputData -[hidden]down- PairAnalysisUnknownSymbolOutputData
+StockListingDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+StockDirectory -[hidden]down- StockListing
+CachingPriceHistoryDataAccessObject -[hidden]right- AlphaVantageStockDataAccessObject
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+
+' Main component and view
+AppBuilder --> PairAnalysisView
+PairAnalysisView ..|> PropertyChangeListener
+PairAnalysisView --> PairAnalysisController
+PairAnalysisView --> PairAnalysisViewModel
+
+' Interface adapters
+PairAnalysisController --> PairAnalysisInputBoundary
+PairAnalysisController --> PairAnalysisInputData
+PairAnalysisPresenter ..|> PairAnalysisOutputBoundary
+PairAnalysisPresenter --> PairAnalysisOutputData
+PairAnalysisPresenter --> PairAnalysisUnknownSymbolOutputData
+PairAnalysisPresenter --> PairAnalysisViewModel
+PairAnalysisViewModel --|> ViewModel
+
+' Application business rules
+PairAnalysisInteractor ..|> PairAnalysisInputBoundary
+PairAnalysisInteractor --> PairAnalysisInputData
+PairAnalysisInteractor --> PairAnalysisOutputBoundary
+PairAnalysisInteractor --> StockListingDataAccessInterface
+PairAnalysisInteractor --> PriceHistoryDataAccessInterface
+PairAnalysisInteractor --> StockDirectory
+PairAnalysisInteractor --> Pair
+
+' Enterprise business rules
+Pair --> PriceHistory
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion); the arrows point up so
+' Data Access is drawn as the bottom layer. The cache wraps the Alpha Vantage data access through
+' the same interface (Decorator).
+FileStockListingDataAccessObject .up.|> StockListingDataAccessInterface
+CachingPriceHistoryDataAccessObject .up.|> PriceHistoryDataAccessInterface
+AlphaVantageStockDataAccessObject .up.|> PriceHistoryDataAccessInterface
+CachingPriceHistoryDataAccessObject o-up-> PriceHistoryDataAccessInterface : source
+
+@enduml

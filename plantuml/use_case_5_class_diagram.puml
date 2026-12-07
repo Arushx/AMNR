@@ -1,0 +1,744 @@
+@startuml
+
+skinparam dpi 150
+skinparam nodesep 30
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide members
+
+title Use Case 5: Backtest a Trading Strategy
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + main(args : String[]) : void
+  }
+  class AppBuilder {
+    - LISTING_FILE : Path = data/listing_status.csv
+    - viewManager : ViewManager
+    - listingDataAccess : FileStockListingDataAccessObject
+    - priceHistoryDataAccess : CachingPriceHistoryDataAccessObject
+    - stockRanker : StockRanker
+    - strategiesViewModel : StrategiesViewModel
+    - strategies : Map<String, StrategyFactory>
+    - selectStrategyController : SelectStrategyController
+    - backtestController : BacktestController
+    + addSelectStrategyUseCase() : AppBuilder
+    + addBacktestUseCase() : AppBuilder
+    + addStrategiesTab() : AppBuilder
+    + build() : JFrame
+    - connectToAlphaVantage() : void
+    - stockRanker() : StockRanker
+    - getStrategies() : Map<String, StrategyFactory>
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class StrategiesView <<extends JPanel>> {
+    - BLANK : String = " "
+    - selectStrategyController : SelectStrategyController
+    - backtestController : BacktestController
+    - viewModel : StrategiesViewModel
+    - strategyButtons : List<TuiButton>
+    - tickerFields : List<JTextField>
+    - tickerHints : List<JLabel>
+    - suggestionsMenu : SuggestionMenu
+    - shownStockLabels : List<String>
+    - runButton : TuiButton
+    - running : boolean
+    + StrategiesView(selectStrategyController : SelectStrategyController,
+    {method}      backtestController : BacktestController,
+    {method}      viewModel : StrategiesViewModel)
+    + getViewName() : String
+    + propertyChange(event : PropertyChangeEvent) : void
+    - buildForm() : JComponent
+    - buildResults() : JComponent
+    - rebuildTickerFields(stockLabels : List<String>, tickers : List<String>) : void
+    - storeTickers() : void
+    - setFormEnabled(enabled : boolean) : void
+    - runBacktest() : void
+    - refresh(state : StrategiesState) : void
+  }
+  interface PropertyChangeListener <<java.beans>> {
+    + propertyChange(event : PropertyChangeEvent) : void
+  }
+  class ViewManager {
+    + addTab(viewName : String, title : String, view : JComponent) : void
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class SelectStrategyController {
+    - selectStrategyUseCase : SelectStrategyInputBoundary
+    + SelectStrategyController(selectStrategyUseCase : SelectStrategyInputBoundary)
+    + execute(strategyId : String) : void
+  }
+  class SelectStrategyPresenter {
+    - viewModel : StrategiesViewModel
+    + SelectStrategyPresenter(viewModel : StrategiesViewModel)
+    + prepareSuccessView(outputData : SelectStrategyOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    - {static} resize(tickers : List<String>, size : int) : List<String>
+  }
+  class BacktestController {
+    - backtestUseCase : BacktestInputBoundary
+    + BacktestController(backtestUseCase : BacktestInputBoundary)
+    + execute(strategyId : String, tickers : List<String>) : void
+  }
+  class BacktestPresenter {
+    - DATE_FORMAT : DateTimeFormatter = "dd MMM uuuu"
+    - viewModel : StrategiesViewModel
+    + BacktestPresenter(viewModel : StrategiesViewModel)
+    + prepareSuccessView(outputData : BacktestOutputData) : void
+    + prepareUnknownSymbolView(outputData : BacktestUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    - {static} describe(ticker : String, name : String) : String
+    - {static} percent(value : double) : String
+  }
+  abstract class ViewModel {
+    + STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class StrategiesViewModel {
+    + VIEW_NAME : String = "strategies"
+    + STRATEGY_IDS : List<String>
+    + STRATEGY_BUTTON_LABELS : List<String>
+    + TICKER_TOOLTIP : String
+    + RUN_BUTTON_LABEL : String = "▶ RUN BACKTEST"
+    + RUNNING_TEXT : String = "Running backtest…"
+    + UNEXPECTED_ERROR_PREFIX : String
+    + TOTAL_RETURN_LABEL : String = "Total return"
+    + VERSUS_BUY_AND_HOLD_LABEL : String = "vs buy & hold"
+    + TRADES_LABEL : String = "Trades"
+    + TRADES_DETAIL : String
+    + WIN_RATE_LABEL : String = "Win rate"
+    + NO_RESULT_TEXT : String
+    + NO_VALUE : String = "—"
+    - state : StrategiesState <<volatile>>
+    + StrategiesViewModel()
+    + getState() : StrategiesState
+    + setState(state : StrategiesState) : void
+  }
+  class StrategiesState {
+    - selectedStrategyId : String
+    - strategyName : String
+    - strategyDescription : String
+    - stockLabels : List<String>
+    - tickers : List<String>
+    - stockErrors : List<String>
+    - suggestionLabels : List<List<String>>
+    - suggestionSymbols : List<List<String>>
+    - error : String
+    - resultTitle : String
+    - periodText : String
+    - totalReturnText : String
+    - buyAndHoldText : String
+    - versusBuyAndHoldText : String
+    - tradesText : String
+    - winRateText : String
+    - winDetailText : String
+    + StrategiesState()
+    + StrategiesState(copy : StrategiesState)
+    + getSelectedStrategyId() : String
+    + setSelectedStrategyId(selectedStrategyId : String) : void
+    + getStrategyName() : String
+    + setStrategyName(strategyName : String) : void
+    + getStrategyDescription() : String
+    + setStrategyDescription(strategyDescription : String) : void
+    + getStockLabels() : List<String>
+    + setStockLabels(stockLabels : List<String>) : void
+    + getTickers() : List<String>
+    + setTickers(tickers : List<String>) : void
+    + getStockErrors() : List<String>
+    + setStockErrors(stockErrors : List<String>) : void
+    + getSuggestionLabels() : List<List<String>>
+    + getSuggestionSymbols() : List<List<String>>
+    + setSuggestions(labels : List<List<String>>, symbols : List<List<String>>) : void
+    + getError() : String
+    + setError(error : String) : void
+    + getResultTitle() : String
+    + setResultTitle(resultTitle : String) : void
+    + getPeriodText() : String
+    + setPeriodText(periodText : String) : void
+    + getTotalReturnText() : String
+    + setTotalReturnText(totalReturnText : String) : void
+    + getBuyAndHoldText() : String
+    + setBuyAndHoldText(buyAndHoldText : String) : void
+    + getVersusBuyAndHoldText() : String
+    + setVersusBuyAndHoldText(versusBuyAndHoldText : String) : void
+    + getTradesText() : String
+    + setTradesText(tradesText : String) : void
+    + getWinRateText() : String
+    + setWinRateText(winRateText : String) : void
+    + getWinDetailText() : String
+    + setWinDetailText(winDetailText : String) : void
+    + hasResult() : boolean
+    + clearResult() : void
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  ' ---------- Select Strategy ----------
+  interface SelectStrategyInputBoundary {
+    + execute(inputData : SelectStrategyInputData) : void
+  }
+  class SelectStrategyInputData {
+    - strategyId : String
+    + SelectStrategyInputData(strategyId : String)
+    + getStrategyId() : String
+  }
+  class SelectStrategyInteractor {
+    - strategies : Map<String, StrategyFactory>
+    - presenter : SelectStrategyOutputBoundary
+    + SelectStrategyInteractor(strategies : Map<String, StrategyFactory>,
+    {method}      presenter : SelectStrategyOutputBoundary)
+    + execute(inputData : SelectStrategyInputData) : void
+  }
+  interface SelectStrategyOutputBoundary {
+    + prepareSuccessView(outputData : SelectStrategyOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class SelectStrategyOutputData {
+    - strategyId : String
+    - name : String
+    - description : String
+    - stockLabels : List<String>
+    + SelectStrategyOutputData(strategyId : String,
+    {method}      name : String,
+    {method}      description : String,
+    {method}      stockLabels : List<String>)
+    + getStrategyId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+  }
+
+  ' ---------- Backtest ----------
+  interface BacktestInputBoundary {
+    + execute(inputData : BacktestInputData) : void
+  }
+  class BacktestInputData {
+    - strategyId : String
+    - tickers : List<String>
+    + BacktestInputData(strategyId : String, tickers : List<String>)
+    + getStrategyId() : String
+    + getTickers() : List<String>
+  }
+  class BacktestInteractor {
+    ~ MAX_SUGGESTIONS : int = 5
+    - strategies : Map<String, StrategyFactory>
+    - listingDataAccess : StockListingDataAccessInterface
+    - priceHistoryDataAccess : PriceHistoryDataAccessInterface
+    - presenter : BacktestOutputBoundary
+    - relatedStockFinder : RelatedStockFinder
+    - directory : StockDirectory
+    + BacktestInteractor(strategies : Map<String, StrategyFactory>,
+    {method}      listingDataAccess : StockListingDataAccessInterface,
+    {method}      priceHistoryDataAccess : PriceHistoryDataAccessInterface,
+    {method}      presenter : BacktestOutputBoundary)
+    + BacktestInteractor(strategies : Map<String, StrategyFactory>,
+    {method}      listingDataAccess : StockListingDataAccessInterface,
+    {method}      priceHistoryDataAccess : PriceHistoryDataAccessInterface,
+    {method}      presenter : BacktestOutputBoundary,
+    {method}      relatedStockFinder : RelatedStockFinder)
+    + execute(inputData : BacktestInputData) : void
+    - lookUp(tickers : List<String>) : List<StockListing>
+    - getDirectory() : StockDirectory
+    - {static} normalize(tickers : List<String>) : List<String>
+  }
+  interface BacktestOutputBoundary {
+    + prepareSuccessView(outputData : BacktestOutputData) : void
+    + prepareUnknownSymbolView(outputData : BacktestUnknownSymbolOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class BacktestOutputData {
+    - strategyId : String
+    - strategyName : String
+    - tickers : List<String>
+    - companyNames : List<String>
+    - startDate : LocalDate
+    - endDate : LocalDate
+    - tradingDays : int
+    - totalReturn : double
+    - buyAndHoldReturn : double
+    - tradeCount : int
+    - winningTradeCount : int
+    - winRate : double
+    + BacktestOutputData(strategyId : String,
+    {method}      strategyName : String,
+    {method}      tickers : List<String>,
+    {method}      companyNames : List<String>,
+    {method}      startDate : LocalDate,
+    {method}      endDate : LocalDate,
+    {method}      tradingDays : int,
+    {method}      totalReturn : double,
+    {method}      buyAndHoldReturn : double,
+    {method}      tradeCount : int,
+    {method}      winningTradeCount : int,
+    {method}      winRate : double)
+    + getStrategyId() : String
+    + getStrategyName() : String
+    + getTickers() : List<String>
+    + getCompanyNames() : List<String>
+    + getStartDate() : LocalDate
+    + getEndDate() : LocalDate
+    + getTradingDays() : int
+    + getTotalReturn() : double
+    + getBuyAndHoldReturn() : double
+    + getTradeCount() : int
+    + getWinningTradeCount() : int
+    + getWinRate() : double
+  }
+  class BacktestUnknownSymbolOutputData {
+    - symbols : List<String>
+    - unknown : List<Boolean>
+    - suggestedSymbols : List<List<String>>
+    - suggestedNames : List<List<String>>
+    + BacktestUnknownSymbolOutputData(symbols : List<String>, unknown : List<Boolean>)
+    + BacktestUnknownSymbolOutputData(symbols : List<String>,
+    {method}      unknown : List<Boolean>,
+    {method}      suggestedSymbols : List<List<String>>,
+    {method}      suggestedNames : List<List<String>>)
+    + getSymbols() : List<String>
+    + isUnknown(index : int) : boolean
+    + getSuggestedSymbols(index : int) : List<String>
+    + getSuggestedNames(index : int) : List<String>
+  }
+
+  ' ---------- Strategy factories (shared by both engines) ----------
+  interface StrategyFactory {
+    + getId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+  class PairTradingStrategyFactory {
+    + ID : String = "pair_trading"
+    + getId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+  class AfterHoursStrategyFactory {
+    + ID : String = "after_hours"
+    + getId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+  class MomentumStrategyFactory {
+    + ID : String = "momentum"
+    + getId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+  class RandomStrategyFactory {
+    + ID : String = "random"
+    - random : Random
+    + RandomStrategyFactory(random : Random)
+    + getId() : String
+    + getName() : String
+    + getDescription() : String
+    + getStockLabels() : List<String>
+    + create(histories : List<PriceHistory>) : TradingStrategy
+  }
+
+  ' ---------- Shared use case types ----------
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  interface QuoteDataAccessInterface {
+    + getQuote(symbol : String) : Quote
+  }
+  interface RelatedStockFinder {
+    + findRelated(query : String, limit : int) : List<StockListing>
+  }
+  class StockSuggestions <<final>> {
+    - StockSuggestions()
+    + {static} of(nameMatches : List<StockListing>, finder : RelatedStockFinder,
+    {method}      text : String, max : int) : List<StockListing>
+  }
+  class StockRanker <<Use Case 7>> {
+    + findRelated(query : String, limit : int) : List<StockListing>
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  interface TradingStrategy {
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getTrades() : List<Trade>
+  }
+  abstract class CloseSignalStrategy {
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - trades : List<Trade>
+    # CloseSignalStrategy(dates : List<LocalDate>, closes : List<Double>)
+    # {static} datesOf(history : PriceHistory) : List<LocalDate>
+    # {static} closesOf(history : PriceHistory) : List<Double>
+    # {abstract} wantsPosition(day : int, holding : boolean) : boolean
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getTrades() : List<Trade>
+    - simulate() : List<Trade>
+    - {static} requireHistory(history : PriceHistory) : void
+    - trade(entryDay : int, exitDay : int) : Trade
+  }
+  class PairTradingStrategy {
+    + DEFAULT_LOOKBACK_DAYS : int = 20
+    + DEFAULT_ENTRY_SCORE : double = -2.0
+    + DEFAULT_EXIT_SCORE : double = -0.5
+    - scores : List<Double>
+    - entryScore : double
+    - exitScore : double
+    + PairTradingStrategy(pair : Pair)
+    + PairTradingStrategy(pair : Pair, lookbackDays : int,
+    {method}      entryScore : double, exitScore : double)
+    # wantsPosition(day : int, holding : boolean) : boolean
+    - {static} requirePair(pair : Pair) : Pair
+  }
+  class MomentumStrategy {
+    + DEFAULT_LOOKBACK_DAYS : int = 10
+    - lookbackDays : int
+    + MomentumStrategy(history : PriceHistory)
+    + MomentumStrategy(history : PriceHistory, lookbackDays : int)
+    # wantsPosition(day : int, holding : boolean) : boolean
+  }
+  class RandomStrategy {
+    - random : Random
+    + RandomStrategy(history : PriceHistory, random : Random)
+    # wantsPosition(day : int, holding : boolean) : boolean
+  }
+  class AfterHoursStrategy {
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - trades : List<Trade>
+    + AfterHoursStrategy(history : PriceHistory)
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getTrades() : List<Trade>
+  }
+  class Trade {
+    - entryDate : LocalDate
+    - entryPrice : double
+    - exitDate : LocalDate
+    - exitPrice : double
+    + Trade(entryDate : LocalDate, entryPrice : double,
+    {method}      exitDate : LocalDate, exitPrice : double)
+    + getEntryDate() : LocalDate
+    + getEntryPrice() : double
+    + getExitDate() : LocalDate
+    + getExitPrice() : double
+    + getReturn() : double
+    + isWin() : boolean
+  }
+  class BacktestResult {
+    - trades : List<Trade>
+    - startPrice : double
+    - endPrice : double
+    + BacktestResult(trades : List<Trade>, startPrice : double, endPrice : double)
+    + getTrades() : List<Trade>
+    + getTotalReturn() : double
+    + getBuyAndHoldReturn() : double
+    + getTradeCount() : int
+    + getWinningTradeCount() : int
+    + getWinRate() : double
+  }
+  class Pair {
+    - NORMALIZED_START : double = 100.0
+    - MIN_SHARED_DATES : int = 3
+    - firstHistory : PriceHistory
+    - secondHistory : PriceHistory
+    - aligned : AlignedCloses
+    + Pair(firstHistory : PriceHistory, secondHistory : PriceHistory)
+    + getFirstTicker() : String
+    + getSecondTicker() : String
+    + getFirstHistory() : PriceHistory
+    + getSecondHistory() : PriceHistory
+    + getSharedReturnCount() : int
+    + getReturnsCorrelation() : double
+    + getSharedDates() : List<LocalDate>
+    + getFirstNormalized() : List<Double>
+    + getSecondNormalized() : List<Double>
+    + getSpreadScores() : List<Double>
+    + getRollingSpreadScores(lookback : int) : List<Double>
+    + getFirstCloses() : List<Double>
+    + getSecondCloses() : List<Double>
+    + getFirstReturns() : List<Double>
+    + getSecondReturns() : List<Double>
+    - {static} align(firstHistory : PriceHistory, secondHistory : PriceHistory) : AlignedCloses
+    - {static} normalize(closes : List<Double>) : List<Double>
+    - {static} returns(closes : List<Double>) : List<Double>
+    - {static} pearsonCorrelation(x : List<Double>, y : List<Double>) : double
+    - spread() : List<Double>
+    - {static} deviation(values : List<Double>, mean : double) : double
+    - {static} standardize(value : double, mean : double, deviation : double) : double
+    - {static} mean(values : List<Double>) : double
+  }
+  class StockDirectory {
+    - NO_MATCH : int = Integer.MAX_VALUE
+    - listings : List<StockListing>
+    - bySymbol : Map<String, StockListing>
+    + StockDirectory(listings : List<StockListing>)
+    + findBySymbol(symbol : String) : StockListing
+    + searchByName(query : String, limit : int) : List<StockListing>
+    - {static} rank(listing : StockListing, text : String) : int
+  }
+  class StockListing {
+    - symbol : String
+    - name : String
+    - exchange : String
+    + StockListing(symbol : String, name : String, exchange : String)
+    + getSymbol() : String
+    + getName() : String
+    + getExchange() : String
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + PriceHistory(symbol : String, points : List<PricePoint>)
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+    + isEmpty() : boolean
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+    - requireNotEmpty() : void
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + PricePoint(date : LocalDate,
+    {method}      open : double,
+    {method}      high : double,
+    {method}      low : double,
+    {method}      close : double,
+    {method}      volume : long)
+    + getDate() : LocalDate
+    + getOpen() : double
+    + getHigh() : double
+    + getLow() : double
+    + getClose() : double
+    + getVolume() : long
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  class CachingPriceHistoryDataAccessObject <<Decorator>> {
+    - source : PriceHistoryDataAccessInterface
+    - quoteSource : QuoteDataAccessInterface
+    - cache : Map<String, PriceHistory>
+    - quotes : Map<String, Quote>
+    + CachingPriceHistoryDataAccessObject(source : PriceHistoryDataAccessInterface)
+    + CachingPriceHistoryDataAccessObject(source : PriceHistoryDataAccessInterface,
+    {method}      quoteSource : QuoteDataAccessInterface)
+    + getDailyHistory(symbol : String) : PriceHistory
+    + getQuote(symbol : String) : Quote
+  }
+  class FileStockListingDataAccessObject {
+    - file : Path
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    - cached : List<StockListing>
+    + FileStockListingDataAccessObject(file : Path,
+    {method}      client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getListings() : List<StockListing>
+    - loadCsv() : String
+  }
+  class AlphaVantageStockDataAccessObject {
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    + AlphaVantageStockDataAccessObject(client : AlphaVantageClient,
+    {method}      parser : AlphaVantageParser)
+    + getQuote(symbol : String) : Quote
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class AlphaVantageClient <<Use Case 1>> {
+    + fetchDailyTimeSeries(symbol : String) : JSONObject
+    + fetchListingStatus() : String
+  }
+  class AlphaVantageParser <<Use Case 1>> {
+    + parseDailyHistory(json : JSONObject) : PriceHistory
+    + parseListings(csv : String) : List<StockListing>
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns, as the course notes do in ca.puml,
+' so the diagram is roughly screen-shaped instead of one very wide row.
+Main -[hidden]down- AppBuilder
+SelectStrategyController -[hidden]down- SelectStrategyPresenter
+BacktestController -[hidden]down- BacktestPresenter
+ViewModel -[hidden]down- StrategiesViewModel
+SelectStrategyInputBoundary -[hidden]down- SelectStrategyInputData
+SelectStrategyOutputBoundary -[hidden]down- SelectStrategyOutputData
+BacktestInputBoundary -[hidden]down- BacktestInputData
+BacktestOutputData -[hidden]down- BacktestUnknownSymbolOutputData
+StockListingDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+PriceHistoryDataAccessInterface -[hidden]down- QuoteDataAccessInterface
+RelatedStockFinder -[hidden]down- StockSuggestions
+StockSuggestions -[hidden]down- StockRanker
+StockRanker -[hidden]down- StockDataUnavailableException
+Trade -[hidden]down- BacktestResult
+StockDirectory -[hidden]down- StockListing
+PriceHistory -[hidden]down- PricePoint
+CachingPriceHistoryDataAccessObject -[hidden]down- FileStockListingDataAccessObject
+AlphaVantageClient -[hidden]down- AlphaVantageParser
+PairTradingStrategyFactory -[hidden]down- MomentumStrategyFactory
+AfterHoursStrategyFactory -[hidden]down- RandomStrategyFactory
+PropertyChangeListener -[hidden]down- ViewManager
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+
+' Main component
+Main --> AppBuilder
+AppBuilder --> ViewManager
+AppBuilder --> StrategiesView
+AppBuilder --> StrategiesViewModel
+AppBuilder --> SelectStrategyController
+AppBuilder --> BacktestController
+AppBuilder -[norank]-> StrategyFactory
+AppBuilder -[norank]-> CachingPriceHistoryDataAccessObject
+AppBuilder -[norank]-> FileStockListingDataAccessObject
+
+' View
+StrategiesView ..|> PropertyChangeListener
+StrategiesView --> SelectStrategyController
+StrategiesView --> BacktestController
+StrategiesView --> StrategiesViewModel
+StrategiesView --> StrategiesState
+
+' Interface adapters
+SelectStrategyController --> SelectStrategyInputBoundary
+SelectStrategyController --> SelectStrategyInputData
+SelectStrategyPresenter ..|> SelectStrategyOutputBoundary
+SelectStrategyPresenter --> SelectStrategyOutputData
+SelectStrategyPresenter --> StrategiesViewModel
+SelectStrategyPresenter --> StrategiesState
+BacktestController --> BacktestInputBoundary
+BacktestController --> BacktestInputData
+BacktestPresenter ..|> BacktestOutputBoundary
+BacktestPresenter --> BacktestOutputData
+BacktestPresenter --> BacktestUnknownSymbolOutputData
+BacktestPresenter --> StrategiesViewModel
+BacktestPresenter --> StrategiesState
+StrategiesViewModel --|> ViewModel
+StrategiesViewModel --> StrategiesState
+ViewModel --> PropertyChangeListener
+
+' Application business rules: Select Strategy
+SelectStrategyInteractor ..|> SelectStrategyInputBoundary
+SelectStrategyInteractor --> SelectStrategyInputData
+SelectStrategyInteractor --> SelectStrategyOutputBoundary
+SelectStrategyInteractor --> SelectStrategyOutputData
+SelectStrategyInteractor --> StrategyFactory
+
+' Application business rules: Backtest
+BacktestInteractor ..|> BacktestInputBoundary
+BacktestInteractor --> BacktestInputData
+BacktestInteractor --> BacktestOutputBoundary
+BacktestInteractor --> BacktestOutputData
+BacktestInteractor --> BacktestUnknownSymbolOutputData
+BacktestInteractor --> StrategyFactory
+BacktestInteractor --> StockListingDataAccessInterface
+BacktestInteractor --> PriceHistoryDataAccessInterface
+BacktestInteractor --> RelatedStockFinder
+BacktestInteractor --> StockSuggestions
+BacktestInteractor --> StockDataUnavailableException
+BacktestInteractor --> StockDirectory
+BacktestInteractor --> TradingStrategy
+BacktestInteractor --> BacktestResult
+StockSuggestions --> RelatedStockFinder
+StockRanker .up.|> RelatedStockFinder
+
+' Strategy factories: one per strategy, each builds its entity (Factory pattern)
+PairTradingStrategyFactory ..|> StrategyFactory
+AfterHoursStrategyFactory ..|> StrategyFactory
+MomentumStrategyFactory ..|> StrategyFactory
+RandomStrategyFactory ..|> StrategyFactory
+PairTradingStrategyFactory --> PairTradingStrategy
+PairTradingStrategyFactory --> Pair
+AfterHoursStrategyFactory --> AfterHoursStrategy
+MomentumStrategyFactory --> MomentumStrategy
+RandomStrategyFactory --> RandomStrategy
+StrategyFactory --> TradingStrategy
+StrategyFactory --> PriceHistory
+
+' Enterprise business rules: CloseSignalStrategy runs the trading loop and each subclass only
+' decides wantsPosition (Template Method)
+CloseSignalStrategy ..|> TradingStrategy
+AfterHoursStrategy ..|> TradingStrategy
+PairTradingStrategy --|> CloseSignalStrategy
+MomentumStrategy --|> CloseSignalStrategy
+RandomStrategy --|> CloseSignalStrategy
+TradingStrategy --> Trade
+BacktestResult --> Trade
+PairTradingStrategy --> Pair
+Pair --> PriceHistory
+CloseSignalStrategy --> PriceHistory
+AfterHoursStrategy --> PriceHistory
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion)
+FileStockListingDataAccessObject .up.|> StockListingDataAccessInterface
+FileStockListingDataAccessObject --> AlphaVantageClient
+FileStockListingDataAccessObject --> AlphaVantageParser
+AlphaVantageStockDataAccessObject .up.|> PriceHistoryDataAccessInterface
+AlphaVantageStockDataAccessObject .up.|> QuoteDataAccessInterface
+AlphaVantageStockDataAccessObject --> AlphaVantageClient
+AlphaVantageStockDataAccessObject --> AlphaVantageParser
+
+' The cache implements the same interfaces it wraps (Decorator). AppBuilder hands it the
+' Alpha Vantage data access as its source, but it only knows the interfaces.
+CachingPriceHistoryDataAccessObject .up.|> PriceHistoryDataAccessInterface
+CachingPriceHistoryDataAccessObject .up.|> QuoteDataAccessInterface
+CachingPriceHistoryDataAccessObject o-up-> PriceHistoryDataAccessInterface : source
+CachingPriceHistoryDataAccessObject o-up-> QuoteDataAccessInterface : quoteSource
+
+@enduml

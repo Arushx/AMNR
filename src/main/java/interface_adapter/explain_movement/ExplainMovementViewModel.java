@@ -18,7 +18,7 @@ public class ExplainMovementViewModel extends ViewModel {
       "Find the news around this stock's move over the chosen range "
           + "(uses 1 Alpha Vantage and 1-2 Finnhub requests)";
   public static final String IDLE_TEXT =
-      "Search for a stock and pick a range, then ask<br>which news likely moved it.";
+      "Search for a stock and pick a range, then ask\nwhich news likely moved it.";
   public static final String RUNNING_TEXT =
       "Reading the news... The first run may download FinBERT (111 MB).";
   public static final String UNEXPECTED_ERROR_PREFIX = "Something went wrong: ";

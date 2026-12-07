@@ -11,7 +11,7 @@ public class WatchlistViewModel extends ViewModel {
   // Sidebar
   public static final String TITLE = "My watchlist";
   public static final String EMPTY_TEXT =
-      "No saved stocks yet.<br>Search for one and press<br>★ ADD TO WATCHLIST.";
+      "No saved stocks yet.\nSearch for one and press\n★ ADD TO WATCHLIST.";
   public static final String REMOVE_LABEL = "✕";
   public static final String REMOVE_TOOLTIP = "Remove from watchlist";
   public static final String OPEN_TOOLTIP = "Show this stock";

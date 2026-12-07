@@ -3,6 +3,8 @@ package view;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupViewModel;
 import java.awt.BorderLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JLabel;
@@ -41,6 +43,14 @@ public class SignupView extends JPanel implements PropertyChangeListener {
     this.controller = controller;
     this.viewModel = viewModel;
     viewModel.addPropertyChangeListener(this);
+    // The view manager shows this screen by making it visible; put the cursor in the form then.
+    addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentShown(ComponentEvent event) {
+            focusFirstField();
+          }
+        });
 
     final TuiButton signup =
         new TuiButton(SignupViewModel.SIGNUP_BUTTON_LABEL, TuiButton.Style.PRIMARY);
@@ -68,8 +78,8 @@ public class SignupView extends JPanel implements PropertyChangeListener {
         BorderLayout.CENTER);
   }
 
-  /** Puts the cursor in the username field; call when the screen is shown. */
-  public void focusFirstField() {
+  /** Puts the cursor in the username field. */
+  private void focusFirstField() {
     usernameField.requestFocusInWindow();
   }
 

@@ -3,6 +3,8 @@ package view;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginViewModel;
 import java.awt.BorderLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JLabel;
@@ -40,6 +42,14 @@ public class LoginView extends JPanel implements PropertyChangeListener {
     this.controller = controller;
     this.viewModel = viewModel;
     viewModel.addPropertyChangeListener(this);
+    // The view manager shows this screen by making it visible; put the cursor in the form then.
+    addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentShown(ComponentEvent event) {
+            focusFirstField();
+          }
+        });
 
     final TuiButton login =
         new TuiButton(LoginViewModel.LOGIN_BUTTON_LABEL, TuiButton.Style.PRIMARY);
@@ -65,8 +75,8 @@ public class LoginView extends JPanel implements PropertyChangeListener {
         BorderLayout.CENTER);
   }
 
-  /** Puts the cursor in the first empty field; call when the screen is shown. */
-  public void focusFirstField() {
+  /** Puts the cursor in the first empty field. */
+  private void focusFirstField() {
     if (usernameField.getText().isEmpty()) {
       usernameField.requestFocusInWindow();
     } else {

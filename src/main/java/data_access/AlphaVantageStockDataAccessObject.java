@@ -37,7 +37,7 @@ public class AlphaVantageStockDataAccessObject
       return parser.parseQuote(client.fetchGlobalQuote(symbol));
     } catch (AlphaVantageException e) {
       throw new StockDataUnavailableException(
-          "Could not get a quote for " + symbol + ": " + e.getMessage());
+          "Could not get a quote for " + symbol + ": Limit is 25 requests a day w/ AlphaVantage"); // + e.getMessage());
     }
   }
 
@@ -47,7 +47,7 @@ public class AlphaVantageStockDataAccessObject
       return parser.parseDailyHistory(client.fetchDailyTimeSeries(symbol));
     } catch (AlphaVantageException e) {
       throw new StockDataUnavailableException(
-          "Could not get price history for " + symbol + ": " + e.getMessage());
+          "Could not get price history for " + symbol + ": Limit is 25 requests a day w/ AlphaVantage"); // + e.getMessage());
     }
   }
 }

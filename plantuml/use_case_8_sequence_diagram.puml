@@ -1,0 +1,114 @@
+@startuml
+' Use Case 8: Risk Report. Main scenario: on the Research tab's Risk subtab, the user types a
+' ticker and presses ANALYZE RISK.
+' Drawn like Use Case 1's diagram and the course notes' sequence diagram
+' (207-course-notes/plantuml/uml-seq-friend-request.puml): participants are "name: Type", new
+' objects appear with "create", every solid arrow is a real method call from the code, and every
+' dashed arrow is the value it returns.
+skinparam dpi 150
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam sequenceMessageAlign center
+
+title Use Case 8: Risk Report
+
+actor User
+participant "view: RiskReportView" as View
+participant "controller: RiskReportController" as Controller
+participant "interactor: RiskReportInteractor" as Interactor
+participant "listingDataAccess: FileStockListingDataAccessObject" as Listings
+participant "priceHistoryDataAccess: CachingPriceHistoryDataAccessObject" as Cache
+participant "source: AlphaVantageStockDataAccessObject" as StockData
+participant "presenter: RiskReportPresenter" as Presenter
+participant "viewModel: RiskReportViewModel" as ViewModel
+
+User -> View: type "NVDA", press ANALYZE RISK
+note over View
+  analyze() locks the form, shows "Analyzing NVDA..."
+  and starts a SwingWorker, so the request runs
+  off the Swing thread.
+end note
+View -> Controller: execute("NVDA")
+
+create participant "inputData: RiskReportInputData" as Input
+Controller -> Input: RiskReportInputData("NVDA")
+Controller -> Interactor: execute(inputData)
+Interactor -> Input: getSymbol()
+Input --> Interactor: "NVDA"
+
+opt first report since the app started (getDirectory)
+  Interactor -> Listings: getListings()
+  note over Listings
+    Reads data/listing_status.csv, downloading
+    and saving it first if it is missing.
+  end note
+  Listings --> Interactor: listings
+  create participant "directory: StockDirectory" as Directory
+  Interactor -> Directory: StockDirectory(listings)
+end
+Interactor -> Directory: findBySymbol("NVDA")
+Directory --> Interactor: listing
+
+Interactor -> Cache: getDailyHistory("NVDA")
+opt not cached yet
+  Cache -> StockData: getDailyHistory("NVDA")
+  StockData --> Cache: history
+end
+Cache --> Interactor: history (last 100 trading days)
+
+participant "metrics: RiskMetrics" as Metrics
+Interactor -> Metrics: RiskMetrics.of(history)
+note over Metrics
+  dailyReturns(points), then
+  sampleStandardDeviation(returns) x sqrt(252),
+  measureDrawdowns, measureStreaks, valueAtRisk(returns)
+  and drawdownSeries(points). The private constructor
+  sets the level with VolatilityLevel.of(volatility).
+end note
+Metrics --> Interactor: metrics
+
+create participant "builder: RiskReportOutputData.Builder" as Builder
+Interactor -> Builder: RiskReportOutputData.builder()
+note over Interactor
+  toOutput(listing, metrics) reads the metrics' getters into
+  builder.stock(...).period(...).volatility(...).maxDrawdown(...)
+  .currentDrawdown(...).days(...).extremeDays(...)
+  .valueAtRisk95(...).series(...)
+end note
+Interactor -> Builder: build()
+create participant "outputData: RiskReportOutputData" as Output
+Builder -> Output: RiskReportOutputData(builder)
+Builder --> Interactor: outputData
+
+Interactor -> Presenter: prepareSuccessView(outputData)
+note over Presenter
+  Reads outputData with its getters and formats every tile:
+  setTitleText, setStatusText("Showing NVDA (NVIDIA Corp)"),
+  setLevelKey, setLevelText("Moderate volatility"),
+  setVolatilityText("30.1% a year"), setPeriodText, setMaxDrawdownText,
+  setCurrentDrawdownText, setDaysUnderwaterText, setValueAtRiskText,
+  setBestDayText, setWorstDayText, setUpStreakText, setDownStreakText,
+  each with its detail line, then setCharts(dates, closes, drawdowns)
+  and setError(null).
+end note
+Presenter -> ViewModel: firePropertyChange()
+ViewModel -> View: propertyChange(event)
+note over View
+  SwingUtilities.invokeLater(this::refresh). While the
+  report is still running, refresh() waits; the
+  SwingWorker's done() unlocks the form and calls it.
+end note
+View -> ViewModel: getStatusText(), getLevelText(), getVolatilityText(), ...
+ViewModel --> View: the formatted text and chart series
+
+View --> User: show the volatility level, 8 metric tiles,\nthe daily close chart and the drawdown chart
+
+note across
+  Other paths end in presenter.prepareFailView(message), which clears the tiles and shows the
+  message on the status line: a blank ticker ("Enter a ticker symbol."), an unknown ticker
+  ("No US stock or ETF has the ticker NOPE.", before any price request), a stock list or
+  price error (the data access's message), or fewer than 21 trading days
+  ("Not enough price data for TINY to measure risk (need at least 21 trading days, got 3).").
+end note
+
+@enduml

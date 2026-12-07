@@ -1,0 +1,960 @@
+@startuml
+' Use Case 4 (README numbering; the code's packages say explain_movement and the branch was
+' use-case-5-finbert): explain a stock's move with the news (FinBERT, with the Loughran-McDonald
+' dictionary as the fallback). Every class in the use case, with its fields, constructors and
+' methods. Styled like the course notes (207-course-notes, section 3.8, uml-accounts.puml and
+' ca.puml) and the team's Use Case 1 diagram:
+'   + public, - private, # protected, ~ package-private; {static} is underlined,
+'   {abstract} is italic; interface members are public.
+'   A <|-- B   generalization: B extends A (solid line, hollow triangle)
+'   A <|.. B   realization: B implements A (dashed line, hollow triangle)
+'   A --> B    association: A has a field of type B ("*" = a list of them)
+'   A ..> B    dependency: A uses B without keeping it in a field
+'              (a parameter, a return value, an object it creates, or an exception it throws)
+' Classes from other use cases (grey) are shown by name only; their members are in their own
+' diagrams. Java library types (dashed border) are shown only where our classes extend them.
+' Layout like the team's Use Case 1 diagram and the course's ca.puml: the layers are columns,
+' from left to right Main, View, Interface Adapters, Application Business Rules, Data Access,
+' Enterprise Business Rules. With "left to right direction", the class named first in a
+' relationship is drawn further left, so each relationship between layers is written starting
+' from the outer layer (e.g. "Presenter ..|> OutputBoundary", "Interface <|.. DataAccessObject").
+' Either way round, the arrowhead means the same thing.
+skinparam dpi 150
+skinparam nodesep 45
+skinparam ranksep 60
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+skinparam class<<other use case>> {
+  BackgroundColor #E8E8E8
+}
+skinparam class<<Java library>> {
+  BorderStyle dashed
+}
+skinparam legend {
+  BackgroundColor #FFFFE0
+  BorderColor black
+}
+hide empty members
+hide stereotype
+left to right direction
+set separator none
+
+title Use Case 4: Why did the stock move? (FinBERT, with a dictionary fallback)
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + {static} main(args : String[]) : void
+  }
+  class AppBuilder {
+    - {static} LISTING_FILE : Path = data/listing_status.csv
+    - {static} NEWS_CACHE : Path = data/news-cache
+    - {static} PRICE_REUSE : Duration = 10 minutes
+    - {static} FINBERT_NAME : String = "FinBERT"
+    - {static} DICTIONARY_NAME : String = "Loughran-McDonald Master Dictionary"
+    - searchStockViewModel : SearchStockViewModel
+    - explainMovementViewModel : ExplainMovementViewModel
+    - explainMovementController : ExplainMovementController
+    - watchlistView : WatchlistView
+    + addExplainMovementUseCase() : AppBuilder
+    + addExplainMovementSection() : AppBuilder
+    - {static} newsDataAccess() : NewsDataAccessInterface
+    - {static} dictionaryClassifier() : LexiconSentimentClassifier
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class ExplainMovementSection {
+    - {static} CARD_IDLE : String = "idle"
+    - {static} CARD_RESULT : String = "result"
+    - controller : ExplainMovementController
+    - viewModel : ExplainMovementViewModel
+    - searchViewModel : SearchStockViewModel
+    - selectedRange : Supplier<String>
+    - explainButton : TuiButton
+    - headerLabel : JLabel
+    - messageText : JTextArea
+    - summaryText : JTextArea
+    - sourceList : JPanel
+    - sentimentSourceLabel : JLabel
+    - cards : CardLayout
+    - body : JPanel
+    - running : boolean
+    - showResults : boolean
+    + ExplainMovementSection(controller : ExplainMovementController,
+    {method}      viewModel : ExplainMovementViewModel,
+    {method}      searchViewModel : SearchStockViewModel,
+    {method}      selectedRange : Supplier<String>)
+    - buildResult() : JComponent
+    + getPreferredSize() : Dimension
+    + getMinimumSize() : Dimension
+    - reset() : void
+    - explain() : void
+    - showResult() : void
+    - sourceRow(row : ExplainMovementState.SourceRow) : JComponent
+    - currentSymbol() : String
+    - {static} openInBrowser(url : String) : void
+    - {static} directionColor(direction : String) : Color
+    - {static} sentimentColor(sentiment : String) : Color
+    - {static} textArea(color : Color) : JTextArea
+  }
+  class ExplainMovementSection.ThinScrollBarUi {
+    # paintTrack(g : Graphics, c : JComponent, bounds : Rectangle) : void
+    # paintThumb(g : Graphics, c : JComponent, bounds : Rectangle) : void
+    # createDecreaseButton(orientation : int) : JButton
+    # createIncreaseButton(orientation : int) : JButton
+    - {static} noButton() : JButton
+  }
+  class ExplainMovementSection.WidthTrackingPanel {
+    + getPreferredScrollableViewportSize() : Dimension
+    + getScrollableUnitIncrement(visible : Rectangle, orientation : int, direction : int) : int
+    + getScrollableBlockIncrement(visible : Rectangle, orientation : int, direction : int) : int
+    + getScrollableTracksViewportWidth() : boolean
+    + getScrollableTracksViewportHeight() : boolean
+  }
+  class WatchlistView <<other use case>> {
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class ExplainMovementController {
+    - {static} RANGES : Map<String, Period>
+    - interactor : ExplainRecentMoveInputBoundary
+    + ExplainMovementController(interactor : ExplainRecentMoveInputBoundary)
+    + execute(symbol : String, rangeLabel : String) : void
+  }
+  class ExplainMovementPresenter {
+    - {static} SHORT_DATE : DateTimeFormatter
+    - {static} LONG_DATE : DateTimeFormatter
+    - viewModel : ExplainMovementViewModel
+    + ExplainMovementPresenter(viewModel : ExplainMovementViewModel)
+    + prepareSuccessView(out : ExplainMovementOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    + prepareSentimentSource(name : String) : void
+    ~ {static} headerText(out : ExplainMovementOutputData) : String
+    - {static} startDate(start : LocalDate, end : LocalDate) : String
+    ~ {static} capitalize(label : String) : String
+  }
+  abstract class ViewModel {
+    + {static} STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+  class ExplainMovementViewModel {
+    + {static} VIEW_NAME : String = "explain movement"
+    + {static} BUTTON_LABEL : String = "EXPLAIN THIS MOVE"
+    + {static} BUTTON_TOOLTIP : String
+    + {static} IDLE_TEXT : String
+    + {static} RUNNING_TEXT : String
+    + {static} UNEXPECTED_ERROR_PREFIX : String = "Something went wrong: "
+    + {static} SENTIMENT_PREFIX : String = "Sentiment: "
+    + {static} NEWS_ERROR_PREFIX : String = "News unavailable: "
+    - state : ExplainMovementState
+    + ExplainMovementViewModel()
+    + getState() : ExplainMovementState
+    + setState(state : ExplainMovementState) : void
+  }
+  class ExplainMovementState {
+    - headerText : String
+    - direction : String
+    - summaryText : String
+    - sources : List<SourceRow>
+    - sentimentSourceText : String
+    - messageText : String
+    + ExplainMovementState()
+    + ExplainMovementState(headerText : String,
+    {method}      direction : String,
+    {method}      summaryText : String,
+    {method}      sources : List<SourceRow>,
+    {method}      sentimentSourceText : String,
+    {method}      messageText : String)
+    + withSentimentSourceText(text : String) : ExplainMovementState
+    + getHeaderText() : String
+    + getDirection() : String
+    + getSummaryText() : String
+    + getSources() : List<SourceRow>
+    + getSentimentSourceText() : String
+    + getMessageText() : String
+  }
+  class ExplainMovementState.SourceRow {
+    - number : String
+    - headline : String
+    - detail : String
+    - sentiment : String
+    - url : String
+    + SourceRow(number : String, headline : String, detail : String, sentiment : String, url : String)
+    + getNumber() : String
+    + getHeadline() : String
+    + getDetail() : String
+    + getSentiment() : String
+    + getUrl() : String
+  }
+  class SearchStockViewModel <<other use case>> {
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  ' Step 1: the Watchlist's stock and range -> dates and company name
+  interface ExplainRecentMoveInputBoundary {
+    + execute(inputData : ExplainRecentMoveInputData) : void
+  }
+  class ExplainRecentMoveInputData {
+    - symbol : String
+    - range : Period
+    + ExplainRecentMoveInputData(symbol : String, range : Period)
+    + getSymbol() : String
+    + getRange() : Period
+  }
+  class ExplainRecentMoveInteractor {
+    - listingDataAccess : StockListingDataAccessInterface
+    - priceDataAccess : PriceHistoryDataAccessInterface
+    - explainMovement : ExplainMovementInputBoundary
+    - presenter : ExplainRecentMoveOutputBoundary
+    - sentimentSource : SentimentSourceReporter
+    - directory : StockDirectory
+    + ExplainRecentMoveInteractor(listingDataAccess : StockListingDataAccessInterface,
+    {method}      priceDataAccess : PriceHistoryDataAccessInterface,
+    {method}      explainMovement : ExplainMovementInputBoundary,
+    {method}      presenter : ExplainRecentMoveOutputBoundary,
+    {method}      sentimentSource : SentimentSourceReporter)
+    + execute(inputData : ExplainRecentMoveInputData) : void
+    ~ {static} baselineDate(history : PriceHistory, start : LocalDate) : LocalDate
+    - getDirectory() : StockDirectory
+  }
+  interface ExplainRecentMoveOutputBoundary {
+    + prepareSentimentSource(name : String) : void
+  }
+  interface SentimentSourceReporter {
+    + clearLastSource() : void
+    + getLastSource() : String
+  }
+  ' Step 2: prices + news -> sentiment -> evidence -> summary
+  interface ExplainMovementInputBoundary {
+    + execute(inputData : ExplainMovementInputData) : void
+  }
+  class ExplainMovementInputData {
+    - symbol : String
+    - companyName : String
+    - start : LocalDate
+    - end : LocalDate
+    + ExplainMovementInputData(symbol : String,
+    {method}      companyName : String,
+    {method}      start : LocalDate,
+    {method}      end : LocalDate)
+    + getSymbol() : String
+    + getCompanyName() : String
+    + getStart() : LocalDate
+    + getEnd() : LocalDate
+  }
+  class ExplainMovementInteractor {
+    ~ {static} NEWS_DAYS_BEFORE : int = 2
+    - {static} DATE : DateTimeFormatter
+    - priceDataAccess : PriceHistoryDataAccessInterface
+    - newsDataAccess : NewsDataAccessInterface
+    - classifier : SentimentClassifier
+    - selector : EvidenceSelector
+    - summarizer : MoveSummarizer
+    - presenter : ExplainMovementOutputBoundary
+    + ExplainMovementInteractor(priceDataAccess : PriceHistoryDataAccessInterface,
+    {method}      newsDataAccess : NewsDataAccessInterface,
+    {method}      classifier : SentimentClassifier,
+    {method}      selector : EvidenceSelector,
+    {method}      summarizer : MoveSummarizer,
+    {method}      presenter : ExplainMovementOutputBoundary)
+    + execute(inputData : ExplainMovementInputData) : void
+    - label(articles : List<NewsArticle>) : List<LabeledArticle>
+    - {static} output(movement : PriceMovement,
+    {method}      companyName : String,
+    {method}      summary : String,
+    {method}      cited : List<LabeledArticle>,
+    {method}      newsError : String) : ExplainMovementOutputData
+  }
+  interface ExplainMovementOutputBoundary {
+    + prepareSuccessView(outputData : ExplainMovementOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class ExplainMovementOutputData {
+    - symbol : String
+    - companyName : String
+    - start : LocalDate
+    - end : LocalDate
+    - startClose : double
+    - endClose : double
+    - changePercent : double
+    - direction : String
+    - summary : String
+    - sources : List<Source>
+    - newsError : String
+    + ExplainMovementOutputData(symbol : String,
+    {method}      companyName : String,
+    {method}      start : LocalDate,
+    {method}      end : LocalDate,
+    {method}      startClose : double,
+    {method}      endClose : double,
+    {method}      changePercent : double,
+    {method}      direction : String,
+    {method}      summary : String,
+    {method}      sources : List<Source>,
+    {method}      newsError : String)
+    + getSymbol() : String
+    + getCompanyName() : String
+    + getStart() : LocalDate
+    + getEnd() : LocalDate
+    + getStartClose() : double
+    + getEndClose() : double
+    + getChangePercent() : double
+    + getDirection() : String
+    + getSummary() : String
+    + getSources() : List<Source>
+    + getNewsError() : String
+  }
+  class ExplainMovementOutputData.Source {
+    - headline : String
+    - publisher : String
+    - url : String
+    - publishedAt : LocalDateTime
+    - sentiment : String
+    + Source(headline : String,
+    {method}      publisher : String,
+    {method}      url : String,
+    {method}      publishedAt : LocalDateTime,
+    {method}      sentiment : String)
+    + getHeadline() : String
+    + getPublisher() : String
+    + getUrl() : String
+    + getPublishedAt() : LocalDateTime
+    + getSentiment() : String
+  }
+  ' Sentiment: FinBERT first, the dictionary if FinBERT can't run
+  interface SentimentClassifier {
+    + classify(articles : List<NewsArticle>) : List<Sentiment>
+  }
+  class FallbackSentimentClassifier {
+    - primary : SentimentClassifier
+    - backup : SentimentClassifier
+    - primaryName : String
+    - backupName : String
+    - lastSource : String
+    + FallbackSentimentClassifier(primary : SentimentClassifier, backup : SentimentClassifier)
+    + FallbackSentimentClassifier(primary : SentimentClassifier,
+    {method}      primaryName : String,
+    {method}      backup : SentimentClassifier,
+    {method}      backupName : String)
+    + classify(articles : List<NewsArticle>) : List<Sentiment>
+    + clearLastSource() : void
+    + getLastSource() : String
+  }
+  class LexiconSentimentClassifier {
+    ~ {static} HEADLINE_WEIGHT : int = 2
+    ~ {static} NEGATION_WINDOW : int = 3
+    - {static} WORD : Pattern
+    - {static} NEGATIONS : Set<String>
+    - lexicon : SentimentLexicon
+    + LexiconSentimentClassifier(lexicon : SentimentLexicon)
+    + classify(articles : List<NewsArticle>) : List<Sentiment>
+    + classify(article : NewsArticle) : Sentiment
+    ~ score(text : String) : int
+    - valueOf(token : String) : int
+    - valueOfWord(word : String) : int
+    - {static} isNegated(tokens : List<String>, index : int) : boolean
+    - {static} tokenize(text : String) : List<String>
+  }
+  class SentimentLexicon {
+    - positiveWords : Set<String>
+    - negativeWords : Set<String>
+    + SentimentLexicon(positiveWords : Set<String>, negativeWords : Set<String>)
+    + isPositive(word : String) : boolean
+    + isNegative(word : String) : boolean
+    + positiveCount() : int
+    + negativeCount() : int
+    - {static} upperCaseCopy(words : Set<String>) : Set<String>
+  }
+  class SentimentUnavailableException {
+    + SentimentUnavailableException(message : String)
+    + SentimentUnavailableException(message : String, cause : Throwable)
+  }
+  ' Choosing the articles and writing the summary
+  class LabeledArticle {
+    - article : NewsArticle
+    - sentiment : Sentiment
+    + LabeledArticle(article : NewsArticle, sentiment : Sentiment)
+    + getArticle() : NewsArticle
+    + getSentiment() : Sentiment
+  }
+  class EvidenceSelector {
+    ~ {static} HEADLINE_POINTS : int = 3
+    ~ {static} SENTIMENT_POINTS : int = 2
+    ~ {static} NEAR_BIG_DAY_POINTS : int = 2
+    ~ {static} DAYS_BEFORE_BIG_DAY : int = 3
+    ~ {static} MAX_SELECTED : int = 15
+    - {static} COMPANY_SUFFIXES : Set<String>
+    + filterRelevant(articles : List<NewsArticle>,
+    {method}      symbol : String,
+    {method}      companyName : String) : List<NewsArticle>
+    + select(relevant : List<LabeledArticle>,
+    {method}      movement : PriceMovement,
+    {method}      companyName : String) : NewsEvidence
+    ~ score(labeled : LabeledArticle, movement : PriceMovement, companyName : String) : int
+    + {static} matchesDirection(sentiment : Sentiment, direction : Direction) : boolean
+    - {static} isNearBigDay(published : LocalDate, bigDays : List<LocalDate>) : boolean
+    ~ {static} headlineNames(article : NewsArticle, symbol : String, companyName : String) : boolean
+    ~ {static} shortName(companyName : String) : String
+    - {static} normalize(text : String) : String
+  }
+  class NewsEvidence {
+    - selected : List<LabeledArticle>
+    - positiveCount : int
+    - negativeCount : int
+    - neutralCount : int
+    + NewsEvidence(selected : List<LabeledArticle>, allRelevant : List<LabeledArticle>)
+    + getSelected() : List<LabeledArticle>
+    + getPositiveCount() : int
+    + getNegativeCount() : int
+    + getNeutralCount() : int
+    + getRelevantCount() : int
+  }
+  interface MoveSummarizer {
+    + summarize(movement : PriceMovement,
+    {method}      companyName : String,
+    {method}      evidence : NewsEvidence) : MovementSummary
+  }
+  class ExtractiveMoveSummarizer {
+    ~ {static} MAX_DRIVERS : int = 3
+    - {static} LONG_DATE : DateTimeFormatter
+    - {static} SHORT_DATE : DateTimeFormatter
+    + summarize(movement : PriceMovement,
+    {method}      companyName : String,
+    {method}      evidence : NewsEvidence) : MovementSummary
+    - {static} describeMove(movement : PriceMovement, companyName : String) : String
+    - {static} drivers(evidence : NewsEvidence, direction : Direction) : List<LabeledArticle>
+    - {static} listHeadlines(cited : List<LabeledArticle>) : String
+    - {static} describeTone(evidence : NewsEvidence) : String
+    - {static} firstN(list : List<LabeledArticle>, n : int) : List<LabeledArticle>
+    - {static} articles(count : int) : String
+    - {static} shortDate(date : LocalDate) : String
+    - {static} signed(percent : double) : String
+  }
+  class FallbackMoveSummarizer {
+    - primary : MoveSummarizer
+    - backup : MoveSummarizer
+    + FallbackMoveSummarizer(primary : MoveSummarizer, backup : MoveSummarizer)
+    + summarize(movement : PriceMovement,
+    {method}      companyName : String,
+    {method}      evidence : NewsEvidence) : MovementSummary
+  }
+  class MovementSummary {
+    - text : String
+    - sources : List<LabeledArticle>
+    + MovementSummary(text : String, sources : List<LabeledArticle>)
+    + getText() : String
+    + getSources() : List<LabeledArticle>
+  }
+  class SummaryUnavailableException {
+    + SummaryUnavailableException(message : String)
+  }
+  ' Data access interfaces shared with other use cases
+  interface NewsDataAccessInterface {
+    + getNews(symbol : String, from : LocalDate, to : LocalDate) : List<NewsArticle>
+  }
+  class NewsUnavailableException {
+    + NewsUnavailableException(message : String)
+  }
+  interface PriceHistoryDataAccessInterface {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  interface StockListingDataAccessInterface {
+    + getListings() : List<StockListing>
+  }
+  class StockDataUnavailableException {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class NewsArticle {
+    - headline : String
+    - summary : String
+    - source : String
+    - url : String
+    - publishedAt : LocalDateTime
+    - relatedSymbols : List<String>
+    + NewsArticle(headline : String,
+    {method}      summary : String,
+    {method}      source : String,
+    {method}      url : String,
+    {method}      publishedAt : LocalDateTime,
+    {method}      relatedSymbols : List<String>)
+    + getHeadline() : String
+    + getSummary() : String
+    + getSource() : String
+    + getUrl() : String
+    + getPublishedAt() : LocalDateTime
+    + getPublishedDate() : LocalDate
+    + getRelatedSymbols() : List<String>
+    + isTaggedWith(symbol : String) : boolean
+  }
+  enum Sentiment {
+    POSITIVE
+    NEGATIVE
+    NEUTRAL
+  }
+  class PriceMovement {
+    + {static} FLAT_THRESHOLD_PERCENT : double = 1.0
+    + {static} BIGGEST_DAYS : int = 3
+    - symbol : String
+    - start : LocalDate
+    - end : LocalDate
+    - startClose : double
+    - endClose : double
+    - changePercent : double
+    - direction : Direction
+    - biggestMoveDays : List<LocalDate>
+    - PriceMovement(symbol : String,
+    {method}      first : PricePoint,
+    {method}      last : PricePoint,
+    {method}      changePercent : double,
+    {method}      direction : Direction,
+    {method}      biggestMoveDays : List<LocalDate>)
+    + {static} of(history : PriceHistory) : PriceMovement
+    - {static} directionOf(changePercent : double) : Direction
+    - {static} biggestMoveDays(points : List<PricePoint>, direction : Direction) : List<LocalDate>
+    - {static} percentChange(from : double, to : double) : double
+    + getSymbol() : String
+    + getStart() : LocalDate
+    + getEnd() : LocalDate
+    + getStartClose() : double
+    + getEndClose() : double
+    + getChangePercent() : double
+    + getDirection() : Direction
+    + getBiggestMoveDays() : List<LocalDate>
+  }
+  class PriceMovement.DailyMove {
+    - date : LocalDate
+    - change : double
+    - DailyMove(date : LocalDate, change : double)
+  }
+  enum Direction {
+    UP
+    DOWN
+    FLAT
+  }
+  class PriceHistory {
+    - symbol : String
+    - points : List<PricePoint>
+    + PriceHistory(symbol : String, points : List<PricePoint>)
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+    + isEmpty() : boolean
+    + between(start : LocalDate, end : LocalDate) : PriceHistory
+    + getLatest() : PricePoint
+    + getHighestClose() : PricePoint
+    + getLowestClose() : PricePoint
+    - requireNotEmpty() : void
+  }
+  class PricePoint {
+    - date : LocalDate
+    - open : double
+    - high : double
+    - low : double
+    - close : double
+    - volume : long
+    + PricePoint(date : LocalDate,
+    {method}      open : double,
+    {method}      high : double,
+    {method}      low : double,
+    {method}      close : double,
+    {method}      volume : long)
+    + getDate() : LocalDate
+    + getOpen() : double
+    + getHigh() : double
+    + getLow() : double
+    + getClose() : double
+    + getVolume() : long
+  }
+  class StockDirectory <<other use case>> {
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FD #lightblue {
+  ' FinBERT
+  class LazyFinbertSentimentClassifier {
+    - loader : Loader
+    - model : SentimentClassifier
+    - failure : String
+    + LazyFinbertSentimentClassifier(files : FinbertModelFiles)
+    ~ LazyFinbertSentimentClassifier(loader : Loader)
+    + classify(articles : List<NewsArticle>) : List<Sentiment>
+    - loadedModel() : SentimentClassifier
+  }
+  interface LazyFinbertSentimentClassifier.Loader {
+    + load() : SentimentClassifier
+  }
+  class LocalFinbertSentimentClassifier {
+    ~ {static} VOCAB_RESOURCE : String = "/finbert/vocab.txt"
+    ~ {static} CONFIG_RESOURCE : String = "/finbert/config.json"
+    ~ {static} MAX_TOKENS : int = 128
+    ~ {static} BATCH_SIZE : int = 16
+    - {static} INPUT_IDS : String = "input_ids"
+    - {static} ATTENTION_MASK : String = "attention_mask"
+    - {static} TOKEN_TYPE_IDS : String = "token_type_ids"
+    - environment : OrtEnvironment
+    - session : OrtSession
+    - tokenizer : BertTokenizer
+    - labels : List<Sentiment>
+    - LocalFinbertSentimentClassifier(environment : OrtEnvironment,
+    {method}      session : OrtSession,
+    {method}      tokenizer : BertTokenizer,
+    {method}      labels : List<Sentiment>)
+    + {static} load(files : FinbertModelFiles) : LocalFinbertSentimentClassifier
+    - {static} openResource(name : String) : InputStream
+    + classify(articles : List<NewsArticle>) : List<Sentiment>
+    - runBatch(indexes : List<Integer>, ids : List<long[]>, results : Sentiment[]) : void
+    ~ {static} textOf(article : NewsArticle) : String
+    ~ {static} pad(ids : List<long[]>, padId : long) : long[][]
+    ~ {static} attentionMask(ids : List<long[]>, length : int) : long[][]
+    ~ {static} labelOf(logits : float[], labels : List<Sentiment>) : Sentiment
+    ~ {static} readLabels(configJson : String) : List<Sentiment>
+    + close() : void
+  }
+  class BertTokenizer {
+    ~ {static} CLS : String = "[CLS]"
+    ~ {static} SEP : String = "[SEP]"
+    ~ {static} PAD : String = "[PAD]"
+    ~ {static} UNK : String = "[UNK]"
+    - {static} CONTINUATION : String = "##"
+    - {static} MAX_WORD_CHARS : int = 100
+    - vocab : Map<String, Integer>
+    - clsId : int
+    - sepId : int
+    - padId : int
+    - unkId : int
+    + BertTokenizer(vocab : Map<String, Integer>)
+    + {static} fromVocab(in : InputStream) : BertTokenizer
+    + getPadId() : int
+    + encode(text : String, maxLength : int) : long[]
+    + tokenize(text : String) : List<String>
+    ~ {static} normalize(text : String) : String
+    ~ {static} splitWords(text : String) : List<String>
+    ~ wordPieces(word : String) : List<String>
+    - {static} flush(current : StringBuilder, words : List<String>) : void
+    - requireId(token : String) : int
+    - {static} isWhitespace(cp : int) : boolean
+    - {static} isControl(cp : int) : boolean
+    - {static} isPunctuation(cp : int) : boolean
+    - {static} isChineseChar(cp : int) : boolean
+  }
+  class FinbertModelFiles {
+    ~ {static} REPOSITORY : String = "Xenova/finbert"
+    ~ {static} REVISION : String
+    ~ {static} BASE_URL : String = "https://huggingface.co"
+    ~ {static} MODEL_NAME : String = "model_quantized.onnx"
+    ~ {static} MODEL : ModelFile
+    ~ {static} FILES : List<ModelFile>
+    - directory : Path
+    - baseUrl : String
+    - httpClient : OkHttpClient
+    + FinbertModelFiles(directory : Path)
+    ~ FinbertModelFiles(directory : Path, baseUrl : String, httpClient : OkHttpClient)
+    + {static} defaultDirectory() : Path
+    + {static} directoryOrDefault(configured : String) : Path
+    + getDirectory() : Path
+    + modelFile() : Path
+    + isComplete() : boolean
+    + downloadMissing() : void
+    - download(file : ModelFile, target : Path) : void
+    ~ {static} saveWithChecksum(in : InputStream, target : Path) : String
+  }
+  class FinbertModelFiles.ModelFile {
+    ~ remotePath : String
+    ~ localName : String
+    ~ size : long
+    ~ sha256 : String
+    ~ ModelFile(remotePath : String, localName : String, size : long, sha256 : String)
+  }
+  ' Loughran-McDonald dictionary
+  class SentimentLexiconLoader {
+    ~ {static} DICTIONARY : String
+    + loadDefault() : SentimentLexicon
+    + load(dictionary : InputStream) : SentimentLexicon
+    - {static} readDictionary(in : InputStream, positive : Set<String>, negative : Set<String>) : void
+    - {static} isMarked(cell : String) : boolean
+    - {static} stripBom(text : String) : String
+    - {static} reader(in : InputStream) : BufferedReader
+    - {static} open(resource : String) : InputStream
+  }
+  ' News
+  class CachingNewsDataAccessObject {
+    - {static} HEADLINE : String = "headline"
+    - {static} SUMMARY : String = "summary"
+    - {static} SOURCE : String = "source"
+    - {static} URL : String = "url"
+    - {static} PUBLISHED_AT : String = "publishedAt"
+    - {static} RELATED : String = "related"
+    - source : NewsDataAccessInterface
+    - cacheDirectory : Path
+    - clock : Clock
+    + CachingNewsDataAccessObject(source : NewsDataAccessInterface,
+    {method}      cacheDirectory : Path,
+    {method}      clock : Clock)
+    + getNews(symbol : String, from : LocalDate, to : LocalDate) : List<NewsArticle>
+    ~ {static} fileName(symbol : String, from : LocalDate, to : LocalDate) : String
+    - {static} read(file : Path) : List<NewsArticle>
+    - write(file : Path, news : List<NewsArticle>) : void
+    - {static} toJson(article : NewsArticle) : JSONObject
+    - {static} fromJson(json : JSONObject) : NewsArticle
+  }
+  class FinnhubNewsDataAccessObject {
+    ~ {static} CHUNK_DAYS : int = 30
+    - client : FinnhubClient
+    - parser : FinnhubNewsParser
+    + FinnhubNewsDataAccessObject(client : FinnhubClient, parser : FinnhubNewsParser)
+    + getNews(symbol : String, from : LocalDate, to : LocalDate) : List<NewsArticle>
+    - {static} isWithin(article : NewsArticle, from : LocalDate, to : LocalDate) : boolean
+    - {static} min(a : LocalDate, b : LocalDate) : LocalDate
+  }
+  class FinnhubClient {
+    - {static} BASE_URL : String = "https://finnhub.io/api/v1"
+    - {static} TOKEN_HEADER : String = "X-Finnhub-Token"
+    - {static} HTTP_UNAUTHORIZED : int = 401
+    - {static} HTTP_FORBIDDEN : int = 403
+    - {static} HTTP_TOO_MANY_REQUESTS : int = 429
+    - apiKey : String
+    - httpClient : OkHttpClient
+    + FinnhubClient(apiKey : String)
+    + fetchCompanyNews(symbol : String, from : LocalDate, to : LocalDate) : JSONArray
+    ~ {static} checkForError(status : int, body : String) : void
+    - {static} errorMessageIn(body : String) : String
+  }
+  class FinnhubNewsParser {
+    ~ {static} MARKET_ZONE : ZoneId
+    - {static} HEADLINE : String = "headline"
+    - {static} SUMMARY : String = "summary"
+    - {static} SOURCE : String = "source"
+    - {static} URL : String = "url"
+    - {static} DATETIME : String = "datetime"
+    - {static} RELATED : String = "related"
+    + parseCompanyNews(json : JSONArray) : List<NewsArticle>
+    - {static} parseSymbols(related : String) : List<String>
+  }
+  class FinnhubException {
+    + FinnhubException(message : String)
+    + FinnhubException(message : String, cause : Throwable)
+  }
+  ' Prices and the stock list
+  class RecentPriceHistoryCache {
+    - source : PriceHistoryDataAccessInterface
+    - keepFor : Duration
+    - clock : Clock
+    - entries : Map<String, Entry>
+    + RecentPriceHistoryCache(source : PriceHistoryDataAccessInterface,
+    {method}      keepFor : Duration,
+    {method}      clock : Clock)
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class RecentPriceHistoryCache.Entry {
+    - history : PriceHistory
+    - fetchedAt : Instant
+    - Entry(history : PriceHistory, fetchedAt : Instant)
+  }
+  class AlphaVantageStockDataAccessObject <<other use case>> {
+  }
+  class FileStockListingDataAccessObject <<other use case>> {
+  }
+}
+
+' ============================== Java library (outside the layers) ==============================
+class Exception <<Java library>> {
+}
+class JPanel <<Java library>> {
+}
+class BasicScrollBarUI <<Java library>> {
+}
+interface Scrollable <<Java library>> {
+}
+interface AutoCloseable <<Java library>> {
+}
+
+' ============================== Legend ==============================
+legend top right
+  **How sentiment is decided**
+  AppBuilder builds a FallbackSentimentClassifier with
+    primary = LazyFinbertSentimentClassifier ("FinBERT")
+    backup = LexiconSentimentClassifier ("Loughran-McDonald Master Dictionary").
+  If FinBERT throws SentimentUnavailableException (e.g. no internet for the
+  first download), the dictionary labels the articles instead, and
+  getLastSource() tells the presenter which one was used.
+
+  **Files**
+  FinBERT: vocab.txt and config.json are bundled in src/main/resources/finbert/;
+  the 111 MB model_quantized.onnx is downloaded once by FinbertModelFiles
+  into ~/.amnr/models/ (or FINBERT_MODEL_DIR).
+  Dictionary: SentimentLexiconLoader reads the bundled
+  src/main/resources/sentiment/Loughran-McDonald_MasterDictionary_1993-2025.csv
+endlegend
+
+' ============================== Layout ==============================
+' Invisible links put the entities in the right-most column, after Data Access, as in the
+' Use Case 1 diagram.
+FinbertModelFiles.ModelFile -[hidden]- PriceMovement
+BertTokenizer -[hidden]- NewsArticle
+FinnhubException -[hidden]- PriceHistory
+
+' ============================== Relationships ==============================
+
+
+' Main component
+Main ..> AppBuilder
+AppBuilder --> ExplainMovementViewModel
+AppBuilder --> ExplainMovementController
+AppBuilder --> SearchStockViewModel
+AppBuilder --> WatchlistView
+
+' View
+JPanel <|-- ExplainMovementSection
+ExplainMovementSection --> ExplainMovementController
+ExplainMovementSection --> ExplainMovementViewModel
+ExplainMovementSection --> SearchStockViewModel
+ExplainMovementSection ..> ExplainMovementState
+ExplainMovementSection ..> ExplainMovementSection.ThinScrollBarUi
+ExplainMovementSection ..> ExplainMovementSection.WidthTrackingPanel
+BasicScrollBarUI <|-- ExplainMovementSection.ThinScrollBarUi
+JPanel <|-- ExplainMovementSection.WidthTrackingPanel
+Scrollable <|.. ExplainMovementSection.WidthTrackingPanel
+
+' Interface adapters
+ExplainMovementController --> ExplainRecentMoveInputBoundary
+ExplainMovementController ..> ExplainRecentMoveInputData
+ExplainMovementPresenter ..|> ExplainRecentMoveOutputBoundary
+ExplainMovementPresenter --> ExplainMovementViewModel
+ExplainMovementPresenter ..> ExplainMovementOutputData
+ExplainMovementPresenter ..> ExplainMovementState
+ViewModel <|-- ExplainMovementViewModel
+ExplainMovementViewModel --> ExplainMovementState
+ExplainMovementState --> "*" ExplainMovementState.SourceRow
+
+' Application business rules: step 1
+ExplainRecentMoveInputBoundary <|.. ExplainRecentMoveInteractor
+ExplainRecentMoveInteractor ..> ExplainRecentMoveInputData
+ExplainRecentMoveInteractor --> StockListingDataAccessInterface
+ExplainRecentMoveInteractor --> PriceHistoryDataAccessInterface
+ExplainRecentMoveInteractor --> ExplainMovementInputBoundary
+ExplainRecentMoveInteractor ..> ExplainMovementInputData
+ExplainRecentMoveInteractor --> ExplainRecentMoveOutputBoundary
+ExplainRecentMoveInteractor --> SentimentSourceReporter
+ExplainRecentMoveInteractor --> StockDirectory
+ExplainMovementOutputBoundary <|-- ExplainRecentMoveOutputBoundary
+
+' Application business rules: step 2
+ExplainMovementInputBoundary <|.. ExplainMovementInteractor
+ExplainMovementInteractor ..> ExplainMovementInputData
+ExplainMovementInteractor --> PriceHistoryDataAccessInterface
+ExplainMovementInteractor --> NewsDataAccessInterface
+ExplainMovementInteractor --> SentimentClassifier
+ExplainMovementInteractor --> EvidenceSelector
+ExplainMovementInteractor --> MoveSummarizer
+ExplainMovementInteractor --> ExplainMovementOutputBoundary
+ExplainMovementInteractor ..> ExplainMovementOutputData
+ExplainMovementInteractor ..> PriceMovement
+ExplainMovementInteractor ..> LabeledArticle
+ExplainMovementOutputBoundary ..> ExplainMovementOutputData
+ExplainMovementOutputData --> "*" ExplainMovementOutputData.Source
+
+' Sentiment (Strategy: interchangeable classifiers; FallbackSentimentClassifier wraps two)
+SentimentClassifier <|.. FallbackSentimentClassifier
+SentimentSourceReporter <|.. FallbackSentimentClassifier
+FallbackSentimentClassifier --> "2" SentimentClassifier : primary, backup
+SentimentClassifier <|.. LexiconSentimentClassifier
+LexiconSentimentClassifier --> SentimentLexicon
+SentimentClassifier ..> SentimentUnavailableException : throws
+SentimentClassifier ..> Sentiment
+Exception <|-- SentimentUnavailableException
+
+' Evidence and summary
+LabeledArticle --> NewsArticle
+LabeledArticle --> Sentiment
+EvidenceSelector ..> LabeledArticle
+EvidenceSelector ..> NewsEvidence
+EvidenceSelector ..> PriceMovement
+NewsEvidence --> "*" LabeledArticle
+MoveSummarizer <|.. ExtractiveMoveSummarizer
+MoveSummarizer <|.. FallbackMoveSummarizer
+FallbackMoveSummarizer --> "2" MoveSummarizer : primary, backup
+MoveSummarizer ..> NewsEvidence
+MoveSummarizer ..> MovementSummary
+MoveSummarizer ..> SummaryUnavailableException : throws
+MovementSummary --> "*" LabeledArticle
+Exception <|-- SummaryUnavailableException
+
+' Shared data access interfaces
+NewsDataAccessInterface ..> NewsArticle
+NewsDataAccessInterface ..> NewsUnavailableException : throws
+PriceHistoryDataAccessInterface ..> PriceHistory
+PriceHistoryDataAccessInterface ..> StockDataUnavailableException : throws
+Exception <|-- NewsUnavailableException
+Exception <|-- StockDataUnavailableException
+
+' Entities
+SentimentClassifier ..> NewsArticle
+PriceMovement --> Direction
+PriceMovement ..> PriceHistory
+PriceMovement ..> PriceMovement.DailyMove
+PriceHistory --> "*" PricePoint
+
+' Data access: FinBERT
+SentimentClassifier <|.. LazyFinbertSentimentClassifier
+LazyFinbertSentimentClassifier --> LazyFinbertSentimentClassifier.Loader
+SentimentClassifier <-- LazyFinbertSentimentClassifier : model
+LazyFinbertSentimentClassifier ..> FinbertModelFiles
+LazyFinbertSentimentClassifier ..> LocalFinbertSentimentClassifier
+SentimentClassifier <|.. LocalFinbertSentimentClassifier
+AutoCloseable <|.. LocalFinbertSentimentClassifier
+LocalFinbertSentimentClassifier --> BertTokenizer
+LocalFinbertSentimentClassifier ..> FinbertModelFiles
+FinbertModelFiles --> "*" FinbertModelFiles.ModelFile
+
+' Data access: dictionary
+SentimentLexicon <.. SentimentLexiconLoader
+
+' Data access: news (CachingNewsDataAccessObject is a Decorator around another news source)
+NewsDataAccessInterface <|.. CachingNewsDataAccessObject
+NewsDataAccessInterface <-- CachingNewsDataAccessObject : source
+NewsDataAccessInterface <|.. FinnhubNewsDataAccessObject
+FinnhubNewsDataAccessObject --> FinnhubClient
+FinnhubNewsDataAccessObject --> FinnhubNewsParser
+FinnhubClient ..> FinnhubException : throws
+Exception <|-- FinnhubException
+
+' Data access: prices (RecentPriceHistoryCache is a Decorator) and the stock list
+PriceHistoryDataAccessInterface <|.. RecentPriceHistoryCache
+PriceHistoryDataAccessInterface <-- RecentPriceHistoryCache : source
+RecentPriceHistoryCache --> "*" RecentPriceHistoryCache.Entry
+RecentPriceHistoryCache.Entry --> PriceHistory
+PriceHistoryDataAccessInterface <|.. AlphaVantageStockDataAccessObject
+StockListingDataAccessInterface <|.. FileStockListingDataAccessObject
+
+@enduml

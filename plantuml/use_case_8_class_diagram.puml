@@ -1,0 +1,583 @@
+@startuml
+' Use Case 8: Risk Report. Every class in the use case, with all fields, constructors and methods.
+' Styled like Use Case 1's diagram and the course notes (ca.puml): the same Clean Architecture
+' layer names and colours, white classes with black borders,
+' + public, - private, ~ package-private, # protected, {static} for static members.
+' Classes marked <<shared>> belong to other use cases too; they are shown with only the members
+' this use case relies on.
+skinparam dpi 150
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam defaultFontSize 14
+skinparam titleFontSize 26
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam package {
+  FontColor black
+  FontSize 18
+  BorderColor white
+  TitleAlignment right
+}
+skinparam class {
+  BackgroundColor white
+  FontColor black
+  BorderColor black
+  ArrowColor black
+}
+hide empty members
+
+title Use Case 8: Risk Report
+
+' ============================== Frameworks & Drivers: Main ==============================
+package "Frameworks & Drivers (Main)" as FDM #lightblue {
+  class Main {
+    + {static} main(args : String[]) : void
+  }
+  class AppBuilder <<shared>> {
+    - riskReportViewModel : RiskReportViewModel
+    - riskReportController : RiskReportController
+    - researchView : ResearchView
+    - listingDataAccess : FileStockListingDataAccessObject
+    - priceHistoryDataAccess : CachingPriceHistoryDataAccessObject
+    + addResearchTab() : AppBuilder
+    + addRiskReportUseCase() : AppBuilder
+    + addRiskSubtab() : AppBuilder
+    - connectToAlphaVantage() : void
+  }
+}
+
+' ============================== Frameworks & Drivers: View ==============================
+package "Frameworks & Drivers (View)" as FDV #lightblue {
+  class RiskReportView <<extends JPanel>> {
+    - controller : RiskReportController
+    - viewModel : RiskReportViewModel
+    - tickerField : JTextField
+    - analyzeButton : TuiButton
+    - statusLabel : JLabel
+    - levelValue : JLabel
+    - volatilityValue : JLabel
+    - periodValue : JLabel
+    - periodDetail : JLabel
+    - volatilityDetail : JLabel
+    - levelDetail : JLabel
+    - maxDrawdownValue : JLabel
+    - maxDrawdownDetail : JLabel
+    - currentDrawdownValue : JLabel
+    - currentDrawdownDetail : JLabel
+    - underwaterValue : JLabel
+    - underwaterDetail : JLabel
+    - valueAtRiskValue : JLabel
+    - valueAtRiskDetail : JLabel
+    - bestDayValue : JLabel
+    - bestDayDetail : JLabel
+    - worstDayValue : JLabel
+    - worstDayDetail : JLabel
+    - upStreakValue : JLabel
+    - upStreakDetail : JLabel
+    - downStreakValue : JLabel
+    - downStreakDetail : JLabel
+    - priceChart : LineChart
+    - drawdownChart : LineChart
+    - running : boolean
+    + RiskReportView(controller : RiskReportController, viewModel : RiskReportViewModel)
+    + getViewName() : String
+    - buildSearchRow() : JComponent
+    - buildHeadlineTiles() : JComponent
+    - buildMetricTiles() : JComponent
+    - buildCharts() : JComponent
+    - analyze() : void
+    - setFormEnabled(enabled : boolean) : void
+    - refresh() : void
+    - showStatus(text : String, color : Color) : void
+    - {static} show(value : JLabel, detail : JLabel, valueText : String, detailText : String) : void
+    - {static} hasValue(text : String) : boolean
+    - {static} levelColor(levelKey : String) : Color
+    - {static} blankAsSpace(text : String) : String
+    - {static} tile(title : String, value : JLabel, detail : JLabel) : TuiPanel
+    - {static} withCaption(caption : String, component : JComponent) : JPanel
+    - {static} tickerField() : JTextField
+    - {static} value() : JLabel
+    - {static} detail() : JLabel
+    - {static} padded(chart : JComponent) : JComponent
+  }
+  class ResearchView <<shared>> {
+    + {static} VIEW_NAME : String = "research"
+    + addSubtab(name : String, title : String, view : JComponent) : void
+    + showSubtab(name : String) : void
+  }
+}
+
+' ============================== Interface Adapters ==============================
+package "Interface Adapters" as IA #lightgreen {
+  class RiskReportController {
+    - riskReportUseCase : RiskReportInputBoundary
+    + RiskReportController(riskReportUseCase : RiskReportInputBoundary)
+    + execute(ticker : String) : void
+  }
+  class RiskReportPresenter {
+    - {static} DATE : DateTimeFormatter
+    - {static} SHORT_DATE : DateTimeFormatter
+    - {static} CHART_DATE : DateTimeFormatter
+    - viewModel : RiskReportViewModel
+    + RiskReportPresenter(viewModel : RiskReportViewModel)
+    + prepareSuccessView(out : RiskReportOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+    - clearResult() : void
+    ~ {static} levelText(level : String) : String
+    ~ {static} valueAtRiskDetail(percent : double) : String
+    - {static} describe(ticker : String, name : String) : String
+    - {static} date(date : LocalDate) : String
+    - {static} percent(value : double) : String
+    ~ {static} signedPercent(value : double) : String
+    - {static} count(n : int, unit : String) : String
+  }
+  class RiskReportViewModel {
+    + {static} VIEW_NAME : String = "risk report"
+    + {static} SUBTAB_TITLE : String = "Risk"
+    + {static} TICKER_LABEL : String = "Stock"
+    + {static} ANALYZE_BUTTON_LABEL : String = "ANALYZE RISK"
+    + {static} NO_VALUE : String = "—"
+    + {static} LEVEL_TITLE : String = "Volatility level"
+    + {static} LEVEL_KEY_TEXT : String = "Low < 20%  ·  Moderate 20-40%  ·  High 40%+"
+    + {static} VOLATILITY_TITLE : String = "Annualized volatility"
+    + {static} VOLATILITY_DETAIL : String = "Spread of daily returns x sqrt(252)"
+    + {static} PERIOD_TITLE : String = "Period"
+    + {static} MAX_DRAWDOWN_TITLE : String = "Max drawdown"
+    + {static} CURRENT_DRAWDOWN_TITLE : String = "Current drawdown"
+    + {static} DAYS_UNDERWATER_TITLE : String = "Days underwater"
+    + {static} VALUE_AT_RISK_TITLE : String = "95% Value at Risk"
+    + {static} BEST_DAY_TITLE : String = "Best day"
+    + {static} WORST_DAY_TITLE : String = "Worst day"
+    + {static} UP_STREAK_TITLE : String = "Longest up run"
+    + {static} DOWN_STREAK_TITLE : String = "Longest down run"
+    + {static} PRICE_CHART_TITLE : String = "Daily close"
+    + {static} PRICE_CHART_EMPTY : String = "A stock's prices appear here"
+    + {static} DRAWDOWN_CHART_TITLE : String = "Drawdown from peak (%)"
+    + {static} DRAWDOWN_CHART_NOTE : String = "0% = AT A NEW HIGH"
+    + {static} DRAWDOWN_CHART_EMPTY : String = "How far below its high it closed each day"
+    + {static} NO_STOCK_TEXT : String = "Enter a ticker to see its risk report."
+    + {static} ANALYZING_TEXT : String = "Analyzing %s..."
+    + {static} UNEXPECTED_ERROR_PREFIX : String = "Something went wrong: "
+    - titleText : String
+    - statusText : String
+    - levelKey : String
+    - levelText : String
+    - volatilityText : String
+    - periodText : String
+    - periodDetail : String
+    - maxDrawdownText : String
+    - maxDrawdownDetail : String
+    - currentDrawdownText : String
+    - currentDrawdownDetail : String
+    - daysUnderwaterText : String
+    - daysUnderwaterDetail : String
+    - valueAtRiskText : String
+    - valueAtRiskDetail : String
+    - bestDayText : String
+    - bestDayDetail : String
+    - worstDayText : String
+    - worstDayDetail : String
+    - upStreakText : String
+    - downStreakText : String
+    - streakDetail : String
+    - chartDateLabels : List<String>
+    - closes : List<Double>
+    - drawdowns : List<Double>
+    - error : String
+    + RiskReportViewModel()
+    + getTitleText() : String
+    + setTitleText(titleText : String) : void
+    + getStatusText() : String
+    + setStatusText(statusText : String) : void
+    + getLevelKey() : String
+    + setLevelKey(levelKey : String) : void
+    + getLevelText() : String
+    + setLevelText(levelText : String) : void
+    + getVolatilityText() : String
+    + setVolatilityText(volatilityText : String) : void
+    + getPeriodText() : String
+    + setPeriodText(periodText : String) : void
+    + getPeriodDetail() : String
+    + setPeriodDetail(periodDetail : String) : void
+    + getMaxDrawdownText() : String
+    + setMaxDrawdownText(maxDrawdownText : String) : void
+    + getMaxDrawdownDetail() : String
+    + setMaxDrawdownDetail(maxDrawdownDetail : String) : void
+    + getCurrentDrawdownText() : String
+    + setCurrentDrawdownText(currentDrawdownText : String) : void
+    + getCurrentDrawdownDetail() : String
+    + setCurrentDrawdownDetail(currentDrawdownDetail : String) : void
+    + getDaysUnderwaterText() : String
+    + setDaysUnderwaterText(daysUnderwaterText : String) : void
+    + getDaysUnderwaterDetail() : String
+    + setDaysUnderwaterDetail(daysUnderwaterDetail : String) : void
+    + getValueAtRiskText() : String
+    + setValueAtRiskText(valueAtRiskText : String) : void
+    + getValueAtRiskDetail() : String
+    + setValueAtRiskDetail(valueAtRiskDetail : String) : void
+    + getBestDayText() : String
+    + setBestDayText(bestDayText : String) : void
+    + getBestDayDetail() : String
+    + setBestDayDetail(bestDayDetail : String) : void
+    + getWorstDayText() : String
+    + setWorstDayText(worstDayText : String) : void
+    + getWorstDayDetail() : String
+    + setWorstDayDetail(worstDayDetail : String) : void
+    + getUpStreakText() : String
+    + setUpStreakText(upStreakText : String) : void
+    + getDownStreakText() : String
+    + setDownStreakText(downStreakText : String) : void
+    + getStreakDetail() : String
+    + setStreakDetail(streakDetail : String) : void
+    + getChartDateLabels() : List<String>
+    + getCloses() : List<Double>
+    + getDrawdowns() : List<Double>
+    + setCharts(chartDateLabels : List<String>, closes : List<Double>, drawdowns : List<Double>) : void
+    + getError() : String
+    + setError(error : String) : void
+  }
+  abstract class ViewModel <<shared>> {
+    + {static} STATE_PROPERTY : String = "state"
+    - viewName : String
+    - support : PropertyChangeSupport
+    # ViewModel(viewName : String)
+    + getViewName() : String
+    + firePropertyChange() : void
+    + firePropertyChange(propertyName : String) : void
+    + addPropertyChangeListener(listener : PropertyChangeListener) : void
+  }
+}
+
+' ============================== Application Business Rules ==============================
+package "Application Business Rules" as ABR #pink {
+  interface RiskReportInputBoundary {
+    + execute(inputData : RiskReportInputData) : void
+  }
+  class RiskReportInputData {
+    - symbol : String
+    + RiskReportInputData(symbol : String)
+    + getSymbol() : String
+  }
+  class RiskReportInteractor {
+    - listingDataAccess : StockListingDataAccessInterface
+    - priceHistoryDataAccess : PriceHistoryDataAccessInterface
+    - presenter : RiskReportOutputBoundary
+    - directory : StockDirectory
+    + RiskReportInteractor(listingDataAccess : StockListingDataAccessInterface, priceHistoryDataAccess : PriceHistoryDataAccessInterface, presenter : RiskReportOutputBoundary)
+    + execute(inputData : RiskReportInputData) : void
+    - getDirectory() : StockDirectory
+    - {static} toOutput(listing : StockListing, m : RiskMetrics) : RiskReportOutputData
+  }
+  interface RiskReportOutputBoundary {
+    + prepareSuccessView(outputData : RiskReportOutputData) : void
+    + prepareFailView(errorMessage : String) : void
+  }
+  class RiskReportOutputData {
+    - symbol : String
+    - companyName : String
+    - start : LocalDate
+    - end : LocalDate
+    - tradingDays : int
+    - annualizedVolatilityPercent : double
+    - volatilityLevel : String
+    - maxDrawdownPercent : double
+    - maxDrawdownPeakDate : LocalDate
+    - maxDrawdownTroughDate : LocalDate
+    - currentDrawdownPercent : double
+    - highDate : LocalDate
+    - daysUnderwater : int
+    - longestUpStreak : int
+    - longestDownStreak : int
+    - bestDayPercent : double
+    - bestDayDate : LocalDate
+    - worstDayPercent : double
+    - worstDayDate : LocalDate
+    - valueAtRisk95Percent : double
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - drawdowns : List<Double>
+    - RiskReportOutputData(b : RiskReportOutputData.Builder)
+    + {static} builder() : RiskReportOutputData.Builder
+    + getSymbol() : String
+    + getCompanyName() : String
+    + getStart() : LocalDate
+    + getEnd() : LocalDate
+    + getTradingDays() : int
+    + getAnnualizedVolatilityPercent() : double
+    + getVolatilityLevel() : String
+    + getMaxDrawdownPercent() : double
+    + getMaxDrawdownPeakDate() : LocalDate
+    + getMaxDrawdownTroughDate() : LocalDate
+    + getCurrentDrawdownPercent() : double
+    + getHighDate() : LocalDate
+    + getDaysUnderwater() : int
+    + getLongestUpStreak() : int
+    + getLongestDownStreak() : int
+    + getBestDayPercent() : double
+    + getBestDayDate() : LocalDate
+    + getWorstDayPercent() : double
+    + getWorstDayDate() : LocalDate
+    + getValueAtRisk95Percent() : double
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getDrawdowns() : List<Double>
+  }
+  class "RiskReportOutputData.Builder" as RiskReportOutputDataBuilder {
+    - symbol : String
+    - companyName : String
+    - start : LocalDate
+    - end : LocalDate
+    - tradingDays : int
+    - annualizedVolatilityPercent : double
+    - volatilityLevel : String
+    - maxDrawdownPercent : double
+    - maxDrawdownPeakDate : LocalDate
+    - maxDrawdownTroughDate : LocalDate
+    - currentDrawdownPercent : double
+    - highDate : LocalDate
+    - daysUnderwater : int
+    - longestUpStreak : int
+    - longestDownStreak : int
+    - bestDayPercent : double
+    - bestDayDate : LocalDate
+    - worstDayPercent : double
+    - worstDayDate : LocalDate
+    - valueAtRisk95Percent : double
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - drawdowns : List<Double>
+    - Builder()
+    + stock(symbol : String, companyName : String) : RiskReportOutputData.Builder
+    + period(start : LocalDate, end : LocalDate, tradingDays : int) : RiskReportOutputData.Builder
+    + volatility(annualizedPercent : double, level : String) : RiskReportOutputData.Builder
+    + maxDrawdown(percent : double, peakDate : LocalDate, troughDate : LocalDate) : RiskReportOutputData.Builder
+    + currentDrawdown(percent : double, highDate : LocalDate) : RiskReportOutputData.Builder
+    + days(underwater : int, upStreak : int, downStreak : int) : RiskReportOutputData.Builder
+    + extremeDays(bestPercent : double, bestDate : LocalDate, worstPercent : double, worstDate : LocalDate) : RiskReportOutputData.Builder
+    + series(dates : List<LocalDate>, closes : List<Double>, drawdowns : List<Double>) : RiskReportOutputData.Builder
+    + valueAtRisk95(percent : double) : RiskReportOutputData.Builder
+    + build() : RiskReportOutputData
+  }
+  interface StockListingDataAccessInterface <<shared>> {
+    + getListings() : List<StockListing>
+  }
+  interface PriceHistoryDataAccessInterface <<shared>> {
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class StockDataUnavailableException <<extends Exception>> {
+    + StockDataUnavailableException(message : String)
+  }
+}
+
+' ============================== Enterprise Business Rules ==============================
+package "Enterprise Business Rules" as EBR #lightyellow {
+  class RiskMetrics {
+    + {static} MIN_TRADING_DAYS : int = 21
+    + {static} TRADING_DAYS_PER_YEAR : int = 252
+    ~ {static} VALUE_AT_RISK_TAIL : double = 0.05
+    - symbol : String
+    - start : LocalDate
+    - end : LocalDate
+    - tradingDays : int
+    - annualizedVolatilityPercent : double
+    - volatilityLevel : VolatilityLevel
+    - maxDrawdownPercent : double
+    - maxDrawdownPeakDate : LocalDate
+    - maxDrawdownTroughDate : LocalDate
+    - currentDrawdownPercent : double
+    - highDate : LocalDate
+    - daysUnderwater : int
+    - longestUpStreak : int
+    - longestDownStreak : int
+    - bestDay : DailyReturn
+    - worstDay : DailyReturn
+    - valueAtRisk95Percent : double
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - drawdownSeries : List<Double>
+    - RiskMetrics(b : RiskMetrics.Builder)
+    + {static} of(history : PriceHistory) : RiskMetrics
+    ~ {static} dailyReturns(points : List<PricePoint>) : List<DailyReturn>
+    ~ {static} sampleStandardDeviation(returns : List<DailyReturn>) : double
+    - {static} measureDrawdowns(points : List<PricePoint>, b : RiskMetrics.Builder) : void
+    ~ {static} drawdownSeries(points : List<PricePoint>) : List<Double>
+    - {static} measureStreaks(returns : List<DailyReturn>, b : RiskMetrics.Builder) : void
+    ~ {static} valueAtRisk(returns : List<DailyReturn>) : double
+    + getSymbol() : String
+    + getStart() : LocalDate
+    + getEnd() : LocalDate
+    + getTradingDays() : int
+    + getAnnualizedVolatilityPercent() : double
+    + getVolatilityLevel() : VolatilityLevel
+    + getMaxDrawdownPercent() : double
+    + getMaxDrawdownPeakDate() : LocalDate
+    + getMaxDrawdownTroughDate() : LocalDate
+    + getCurrentDrawdownPercent() : double
+    + getHighDate() : LocalDate
+    + getDaysUnderwater() : int
+    + getLongestUpStreak() : int
+    + getLongestDownStreak() : int
+    + getBestDay() : DailyReturn
+    + getWorstDay() : DailyReturn
+    + getValueAtRisk95Percent() : double
+    + getDates() : List<LocalDate>
+    + getCloses() : List<Double>
+    + getDrawdownSeries() : List<Double>
+  }
+  class "RiskMetrics.Builder" as RiskMetricsBuilder {
+    - symbol : String
+    - start : LocalDate
+    - end : LocalDate
+    - tradingDays : int
+    - annualizedVolatilityPercent : double
+    - maxDrawdownPercent : double
+    - maxDrawdownPeakDate : LocalDate
+    - maxDrawdownTroughDate : LocalDate
+    - currentDrawdownPercent : double
+    - highDate : LocalDate
+    - daysUnderwater : int
+    - longestUpStreak : int
+    - longestDownStreak : int
+    - bestDay : DailyReturn
+    - worstDay : DailyReturn
+    - valueAtRisk95Percent : double
+    - dates : List<LocalDate>
+    - closes : List<Double>
+    - drawdownSeries : List<Double>
+    - Builder()
+  }
+  enum VolatilityLevel {
+    LOW
+    MODERATE
+    HIGH
+    + {static} MODERATE_FROM : double = 20.0
+    + {static} HIGH_FROM : double = 40.0
+    + {static} of(annualizedPercent : double) : VolatilityLevel
+  }
+  class DailyReturn {
+    - date : LocalDate
+    - percent : double
+    + DailyReturn(date : LocalDate, percent : double)
+    + getDate() : LocalDate
+    + getPercent() : double
+  }
+  class StockDirectory <<shared>> {
+    - listings : List<StockListing>
+    - bySymbol : Map<String, StockListing>
+    + StockDirectory(listings : List<StockListing>)
+    + findBySymbol(symbol : String) : StockListing
+  }
+  class StockListing <<shared>> {
+    - symbol : String
+    - name : String
+    - exchange : String
+    + getSymbol() : String
+    + getName() : String
+  }
+  class PriceHistory <<shared>> {
+    - symbol : String
+    - points : List<PricePoint>
+    + getSymbol() : String
+    + getPoints() : List<PricePoint>
+  }
+  class PricePoint <<shared>> {
+    - date : LocalDate
+    - close : double
+    + getDate() : LocalDate
+    + getClose() : double
+  }
+}
+
+' ============================== Frameworks & Drivers: Data Access ==============================
+package "Frameworks & Drivers (Data Access)" as FDD #lightblue {
+  class FileStockListingDataAccessObject <<shared>> {
+    - file : Path
+    - cached : List<StockListing>
+    + getListings() : List<StockListing>
+  }
+  class CachingPriceHistoryDataAccessObject <<shared>> {
+    - source : PriceHistoryDataAccessInterface
+    - cache : Map<String, PriceHistory>
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+  class AlphaVantageStockDataAccessObject <<shared>> {
+    - client : AlphaVantageClient
+    - parser : AlphaVantageParser
+    + getDailyHistory(symbol : String) : PriceHistory
+  }
+}
+
+' ============================== Layout ==============================
+' Invisible links stack classes into columns, as Use Case 1's diagram does,
+' so the diagram is roughly screen-shaped instead of one very wide row.
+Main -[hidden]down- AppBuilder
+RiskReportView -[hidden]down- ResearchView
+RiskReportController -[hidden]down- RiskReportPresenter
+RiskReportViewModel -[hidden]down- ViewModel
+RiskReportInputBoundary -[hidden]down- RiskReportInputData
+RiskReportOutputBoundary -[hidden]down- RiskReportOutputData
+RiskReportOutputData -[hidden]down- RiskReportOutputDataBuilder
+StockListingDataAccessInterface -[hidden]down- PriceHistoryDataAccessInterface
+PriceHistoryDataAccessInterface -[hidden]down- StockDataUnavailableException
+RiskMetrics -[hidden]down- RiskMetricsBuilder
+VolatilityLevel -[hidden]down- DailyReturn
+StockDirectory -[hidden]down- StockListing
+PriceHistory -[hidden]down- PricePoint
+FileStockListingDataAccessObject -[hidden]down- CachingPriceHistoryDataAccessObject
+CachingPriceHistoryDataAccessObject -[hidden]down- AlphaVantageStockDataAccessObject
+
+' ============================== Relationships ==============================
+' Plain arrows, as in the course notes: --> uses, ..|> implements, --|> extends.
+
+' Main component
+Main --> AppBuilder
+AppBuilder --> RiskReportViewModel
+AppBuilder --> RiskReportController
+AppBuilder --> RiskReportPresenter
+AppBuilder --> RiskReportInteractor
+AppBuilder --> RiskReportView
+AppBuilder --> ResearchView
+AppBuilder --> FileStockListingDataAccessObject
+AppBuilder --> CachingPriceHistoryDataAccessObject
+
+' View: the Risk subtab sits inside the Research tab
+ResearchView --> RiskReportView : subtab "Risk"
+RiskReportView --> RiskReportController
+RiskReportView --> RiskReportViewModel : listens to
+
+' Interface adapters
+RiskReportController --> RiskReportInputBoundary
+RiskReportController --> RiskReportInputData
+RiskReportPresenter ..|> RiskReportOutputBoundary
+RiskReportPresenter --> RiskReportOutputData
+RiskReportPresenter --> RiskReportViewModel
+RiskReportViewModel --|> ViewModel
+
+' Application business rules
+RiskReportInteractor ..|> RiskReportInputBoundary
+RiskReportInteractor --> RiskReportInputData
+RiskReportInteractor --> RiskReportOutputBoundary
+RiskReportInteractor --> RiskReportOutputData
+RiskReportInteractor --> StockListingDataAccessInterface
+RiskReportInteractor --> PriceHistoryDataAccessInterface
+RiskReportInteractor --> StockDirectory
+RiskReportInteractor --> RiskMetrics
+RiskReportOutputData +-- RiskReportOutputDataBuilder
+
+' Enterprise business rules
+RiskMetrics --> PriceHistory
+RiskMetrics --> VolatilityLevel
+RiskMetrics --> DailyReturn
+RiskMetrics +-- RiskMetricsBuilder
+StockDirectory --> StockListing
+PriceHistory --> PricePoint
+
+' Data access implements the use case's interfaces (Dependency Inversion)
+FileStockListingDataAccessObject ..|> StockListingDataAccessInterface
+CachingPriceHistoryDataAccessObject ..|> PriceHistoryDataAccessInterface
+AlphaVantageStockDataAccessObject ..|> PriceHistoryDataAccessInterface
+' The cache wraps the Alpha Vantage data access through the same interface (Decorator).
+CachingPriceHistoryDataAccessObject o--> PriceHistoryDataAccessInterface : source
+
+@enduml

@@ -1,4 +1,8 @@
 # AMNR: Stock Terminal
+**A desktop stock terminal: search any US stock by ticker, name or plain English, track it, get alerts, see why it moved, and test trading rules on its history.**
+
+![Searching IBM: latest price, today's change and a one-month chart with its peak and dip](images/screenshots/search_ticker.png)
+
 ## Team Information
 ### Team Members
 - Arush Gupta
@@ -9,27 +13,30 @@
 ---
 ## Project Description
 ### Domain
-Our project aims to provide a finance terminal experience that gives users a comprehensive view of stock market data. Users will be able to search for stocks, create saved watchlists, and explore historical prices through interactive graphs with customizable date ranges. They will also be able to compare multiple stocks, analyze correlations, and view news events alongside significant price movements to help contextualize market activity.
+Stock research for retail investors. AMNR puts the everyday questions in one window:
 
-We also aim to provide a backtesting system that allows users to evaluate quantitative trading strategies suite, such as pairs trading and moving-average crossover strategies, using historical stock data. Users will be able to configure strategy parameters, select a testing period and initial investment, and evaluate simulated performance through portfolio value graphs, trade histories, and metrics such as total return and maximum drawdown. 
-By saving strategies and comparing their results against a buy-and-hold benchmark, users can explore how different approaches would have performed under past market conditions.
+- **Find it:** type a ticker (`IBM`), a company name (`apple`) or a description (`biggest banks`).
+- **See it:** the latest price, today's change, and a chart from 1 day to 100 days, with the peak and dip marked.
+- **Keep it:** log in and save stocks to your own watchlist.
+- **Watch it:** set a price alert and replay the price history to see when it would have hit.
+- **Explain it:** see how much a stock moved and the news that likely caused it, with each article's sentiment.
+- **Compare it:** check whether two stocks move together, and how risky one has been.
+- **Test it:** backtest trading strategies (trend following, pair trading, after-hours, random) against simply buying and holding.
+
+It runs on live market data from Alpha Vantage and Finnhub, and on AI models that run on your own computer, with no extra keys.
 
 ---
 ## User Stories
-### User Story 1
-As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look.
-### User Story 2
-As a retail investor, I want to add and remove stocks from a saved watchlist so I can monitor them without searching for them each time.
-### User Story 3
-As a retail investor, I want to determine if two stocks trade in pairs.
-### User Story 4
-As a retail investor, I want to search for historical stock data so I can forecast future performance.
-### User Story 5
-As a retail investor, I want to relate the peaks and dips of each stock to a popular news event that occurred at that moment so that I can find out why the stock price fluctuated.
-### User Story 6
-As a retail investor, I want to get the notification for the stock price and trend, so that I can act when the price hit my desired range.
-### User Story 7
-As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name.
+| # | User story | Lead |
+|---|---|---|
+| 1 | As an investor who only knows a company's name, I want to see its stock's recent prices so that I can decide if it's worth a closer look. | Arush Gupta |
+| 2 | As a retail investor, I want to add and remove stocks from a saved watchlist so that I can monitor them without searching for them each time. | Andrew Tu |
+| 3 | As a retail investor, I want to compare two stocks' price histories so that I can see whether they move together. | Matteo Grassia |
+| 4 | As a retail investor, I want to relate a stock's peaks and dips to the news at that time so that I can find out why its price moved. | Reuben Kurian Mathew |
+| 5 | As a retail investor, I want to test trading strategies on a stock's past prices so that I can see whether they would have beaten buying and holding. | Matteo Grassia |
+| 6 | As a retail investor, I want to be alerted when a stock reaches my target price so that I can act when it hits the range I want. | Andrew Tu |
+| 7 | As a new investor, I want to find stocks by describing them, like "biggest banks", so that I can discover companies I don't know by name. | Arush Gupta |
+| 8 | As a retail investor, I want to see how risky a stock has been so that I can decide whether its ups and downs suit me. | Reuben Kurian Mathew |
 
 ---
 ## Use Cases
@@ -47,16 +54,37 @@ As a new investor, I want to find stocks by describing them, like "biggest banks
   - 1a. The investor enters a company name, such as "apple": the app lists the matching companies, and the investor picks one. Continue at step 2.
   - 1b. Nothing matches the name: the app looks for related stocks instead (Use Case 7).
   - 2a. The prices can't be fetched: the app says why, and nothing else changes.
-### Use Case 2
-Save stocks to a watchlist for easy reference/monitoring
-### Use Case 3
-Compare historical data for two stocks and calculate correlations between the stocks' daily returns.
-### Use Case 4
-Tell the user of popular news events that occurred at the moment a specific stock peaked or dipped.
-### Use Case 5
-Test trading strategies on stocks of your choosing.
-### Use Case 6
-User alert for stock price 
+
+### Use Case 2: Manage Watchlist
+- **Actor:** a logged-in investor (User Story 2).
+- **Trigger:** the investor adds or removes the stock they are viewing.
+- **Main scenario:** the investor presses **Add to watchlist**; the stock is saved to their account and listed in the sidebar, including the next time they log in.
+- **Extensions:** the stock is already saved: the button removes it instead.
+
+### Use Case 3: Pair Analysis
+- **Actor:** an investor (User Story 3).
+- **Trigger:** the investor enters two stocks in the Research tab.
+- **Main scenario:** the app shows the correlation of their daily returns, both prices rescaled to start at 100, and the spread between them.
+- **Extensions:** a field isn't a ticker: the app suggests stocks by company name or description, and spends no API request on the typo.
+
+### Use Case 4: Explain Movement
+- **Actor:** an investor viewing a stock (User Story 4).
+- **Trigger:** the investor clicks **Explain this move**.
+- **Main scenario:** the app measures how much the stock moved, finds the company's news from that time, labels each article positive, negative or neutral, and writes a short summary citing the articles that best explain the move.
+- **Extensions:** the news can't be loaded: the price move is still shown, with the reason.
+
+### Use Case 5: Backtest a Strategy
+- **Actor:** an investor (User Story 5).
+- **Trigger:** the investor picks a strategy and a stock in the Strategies tab and runs it.
+- **Main scenario:** the app replays the stock's recent prices one share at a time and shows the strategy's return, number of trades and win rate next to buying and holding.
+- **Extensions:** a ticker is unknown: the app suggests stocks instead, before fetching any prices.
+
+### Use Case 6: Price Alert
+- **Actor:** an investor viewing a stock (User Story 6).
+- **Trigger:** the investor sets a price the stock should rise to or fall to.
+- **Main scenario:** the app replays the stock's price history day by day and alerts the investor on the day the price reaches the target.
+- **Extensions:** the investor pauses, resumes or sets a new target at any time.
+
 ### Use Case 7: Semantic Search
 - **Actor:** an investor (User Story 7).
 - **Precondition:** the app is open.
@@ -69,47 +97,35 @@ User alert for stock price
 - **Extensions:**
   - 2a. Nothing is related: the app says that no stocks match.
   - 2b. The search model can't run on this computer: the app matches the description by keywords instead.
-### Use Case 8
-N/A
 
-
+### Use Case 8: Risk Report
+- **Actor:** an investor (User Story 8).
+- **Trigger:** the investor enters a stock in the Research tab's Risk view.
+- **Main scenario:** the app shows the stock's annualized volatility with a plain-language level, its maximum and current drawdown, days underwater, and its 95% Value at Risk.
+- **Extensions:** the ticker is unknown: the app says so, and spends no API request.
 
 ---
 ## Minimal Viable Product (MVP)
-| Team Member | MVP Use Case |
-|-------------|--------------|
-| Arush Gupta | Use Case 1,7|
-| Matteo Grassia| Use Case 3,5|
-| Reuben Mathew | Use Case 4,8|
-| Andrew Tu | Use Case 2, 6|
+| Team Member | MVP Use Cases |
+|---|---|
+| Arush Gupta | 1 Search Stock, 7 Semantic Search |
+| Andrew Tu | 2 Manage Watchlist, 6 Price Alert |
+| Matteo Grassia | 3 Pair Analysis, 5 Backtest a Strategy |
+| Reuben Kurian Mathew | 4 Explain Movement, 8 Risk Report |
 
 ---
 ## Entities
-### PricePoint
-One trading day of a stock's prices.
-- **Fields:** `date`, `open`, `high`, `low`, `close`, `volume`
-- **Rules:** prices are positive, the low is not above the high, volume is not negative
+All in `src/main/java/entity`. They hold the core data and rules, and depend on nothing else in the program.
 
-### PriceHistory
-A stock's daily prices, always ordered from oldest to newest.
-- **Fields:** `symbol`, `points` (list of `PricePoint`)
-- **Methods:** `between(start, end)`, `getLatest()`, `getHighestClose()` (peak), `getLowestClose()` (dip)
-- **Rules:** the symbol is not blank; no two days share a date
-
-### Quote
-The latest price of a stock and how much it moved since the previous close.
-- **Fields:** `symbol`, `price`, `change`, `changePercent`, `latestTradingDay`
-
-### User
-An account that can log in and own a watchlist. Stored in the `users` table of the local SQLite database.
-- **Fields:** `username`, `password`
-- **Rules:** neither is blank; the username has no spaces and is unique ignoring case
-
-### Watchlist
-The ticker symbols one user has saved, in the order they were added. Stored in the `watchlist` table of the local SQLite database.
-- **Fields:** `username`, `symbols` (list of ticker symbols)
-- **Methods:** `contains(symbol)`, `withSymbol(symbol)`, `withoutSymbol(symbol)` (both return a new watchlist)
-- **Rules:** symbols are stored trimmed and uppercase (1–5 letters, optionally a class letter such as `BRK.B`); no symbol appears twice
+| Area | Entities |
+|---|---|
+| Prices | `PricePoint` (one day: open, high, low, close, volume) · `PriceHistory` (a stock's days, oldest first) · `Quote` (latest price and change) · `PriceMovement` (how far a stock moved over a period) · `DailyReturn` (one day's % change) |
+| Stocks | `StockListing` (ticker, name, exchange) · `StockDirectory` (every stock, searchable by ticker or name) · `StockProfile` (sector, industry, size, description) · `MarketCapClass` (company size band) |
+| Accounts | `User` (username and password) · `Watchlist` (a user's saved tickers, in order) |
+| Alerts | `PriceTarget` (a price and which way to reach it) · `AlertCondition` · `TargetHit` (the day the target was crossed) · `HitType` |
+| News | `NewsArticle` (one article about one or more companies) · `Sentiment` (positive, negative, neutral) · `Direction` (up, down, flat) |
+| Risk | `RiskMetrics` (volatility, drawdowns, streaks, Value at Risk) · `VolatilityLevel` (low, moderate, high) |
+| Backtesting | `TradingStrategy` and its rules `MomentumStrategy`, `PairTradingStrategy`, `AfterHoursStrategy`, `RandomStrategy` (three share the `CloseSignalStrategy` template) · `Trade` (one buy and sell) · `BacktestResult` (return, win rate, buy-and-hold) · `Pair` (two stocks' correlation and spread) |
 
 ---
 ## API Usage
@@ -118,95 +134,81 @@ The ticker symbols one user has saved, in the order they were added. Stored in t
 **Documentation:** https://www.alphavantage.co/documentation/
 
 **How it is used in the program:**
-- `GLOBAL_QUOTE`: the latest price and daily change for a stock (search and watchlist).
-- `TIME_SERIES_DAILY`: the last 100 trading days of prices for a stock (historical charts, pair comparison, peaks and dips).
-- `LISTING_STATUS`: the list of every US stock and ETF (ticker, company name, exchange), downloaded once and saved to `data/listing_status.csv` so company-name searches ("apple" → AAPL) cost no API requests. Successfully called.
-- Planned: `NEWS_SENTIMENT` for news around price peaks and dips (to be confirmed, as it may require a paid key).
+- `GLOBAL_QUOTE`: the latest price and today's change for a stock.
+- `TIME_SERIES_DAILY`: the last 100 trading days of prices, for the charts, pair analysis, risk report, price alerts and backtests.
+- `LISTING_STATUS`: every US stock and ETF (ticker, name, exchange), downloaded once and saved to `data/listing_status.csv`, so company-name searches cost no requests.
 
-**Called successfully?** Yes: `GLOBAL_QUOTE`, `TIME_SERIES_DAILY` and `LISTING_STATUS` all work with our own key (real responses are saved in `src/test/resources/alphavantage/` and used by our tests).
-
-**Limits:** the free key allows 25 requests per day and 1 request per second. The client spaces requests at least 1.1 seconds apart, and tests use saved responses instead of the live API.
-
-**Setup:** set your key in the environment variable `ALPHA_VANTAGE_API_KEY` (for example in IntelliJ: *Run* → *Edit Configurations* → *Environment variables*). Never commit a key.
+**Limits:** the free key allows 25 requests a day. Prices are cached, so changing a chart's range or reusing a stock in another tab costs no extra requests, and the client waits 1.1 s between requests.
 
 **API Name:** Finnhub (company news, for Use Case 4)
 
 **Documentation:** https://finnhub.io/docs/api/company-news
 
-**How it is used in the program:**
-- `company-news`: news articles about one company in a date range (headline, summary, source, link, publish time, related tickers). Used to explain why a stock rose or fell.
+**How it is used in the program:** `company-news` returns the news about one company over a date range (headline, summary, source, link, time). Long ranges are fetched 30 days at a time, and results are cached on disk.
 
-**Called successfully?** Not yet with a real key. The parser is tested against a made-up response in Finnhub's documented format (`src/test/resources/finnhub/`).
+**Limits:** the free tier gives 1 year of news and about 60 requests a minute.
 
-**Limits:** the free tier gives 1 year of news history and about 60 requests per minute. One request returns a limited number of articles, so long date ranges are fetched 30 days at a time.
+### Setup
+Put your keys in environment variables, never in the code:
+- `ALPHA_VANTAGE_API_KEY` from https://www.alphavantage.co/support/#api-key
+- `FINNHUB_API_KEY` from https://finnhub.io/register
 
-**Setup:**
-1. Sign up for a free account at https://finnhub.io/register. Your API key is shown on the dashboard.
-2. Put it in the environment variable `FINNHUB_API_KEY`, the same way as the Alpha Vantage key. For example, in IntelliJ go to *Run* → *Edit Configurations* → *Environment variables* and add `FINNHUB_API_KEY=your_key`. Do this for the `Main` configuration and for any test configuration where you want the live test to run.
-3. Optional check: `mvn test` runs `FinnhubClientTest.fetchesRealCompanyNews` (1 request) when the variable is set.
+In IntelliJ: *Run* → *Edit Configurations* → *Environment variables*. A local `.env` file also works and is git-ignored. Tests use saved responses (`src/test/resources/`), so they need no keys.
 
-The key is sent in the `X-Finnhub-Token` header, not in the URL. Never commit it.
+### Models and data that run locally (no key)
+| What | Used for | Details |
+|---|---|---|
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Apache 2.0) | Use Case 7 | Turns each company profile and each search into 384 numbers that capture its meaning. Downloaded once (23 MB) and checked by SHA-256. The first search builds an index of 5,875 profiles (about 16 s, saved to `data/profile_vectors.bin`); each search after that takes about 0.1 s. Falls back to keywords if the model can't run. |
+| [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) (MIT) | Use Case 7 | `src/main/resources/stock_profiles.csv`: 5,875 active US stocks with sector, industry, size and a short description. |
+| [FinBERT](https://huggingface.co/ProsusAI/finbert) (CC BY-NC-SA 4.0) | Use Case 4 | Labels each news article positive, negative or neutral. Downloaded once (111 MB) to `~/.amnr/models/`; if it can't be downloaded, the dictionary below is used instead. |
+| [Loughran-McDonald Master Dictionary](https://sraf.nd.edu/loughranmcdonald-master-dictionary/) | Use Case 4 | A financial word list used to score sentiment without the model. |
 
-**Sentiment word list (Use Case 4, no API):** `src/main/resources/sentiment/Loughran-McDonald_MasterDictionary_1993-2025.csv` is the Loughran-McDonald Master Dictionary from the [Notre Dame Software Repository for Accounting and Finance](https://sraf.nd.edu/loughranmcdonald-master-dictionary/). It is free for academic use; see their page for the terms. A word counts as positive or negative when its `Positive` or `Negative` column holds a positive year (the year it was added); a negative year such as `-2020` means it was removed, and those words are ignored.
+All models run with Microsoft's ONNX Runtime on Windows, macOS and Linux.
 
-**Sentiment model (Use Case 4, optional, no API key):** [FinBERT](https://huggingface.co/ProsusAI/finbert) by ProsusAI (Araci, 2019, arXiv:1908.10063), a BERT model trained on financial news, labels each article positive, negative or neutral. It catches headline words the dictionary misses ("plunge", "surge", "lawsuit").
-- **Files:** from the ONNX copy at [Xenova/finbert](https://huggingface.co/Xenova/finbert), pinned to commit `8f269ab`. `vocab.txt` and `config.json` are small and bundled in `src/main/resources/finbert/`. The model, `onnx/model_quantized.onnx` (111 MB), is too big for GitHub (100 MB limit), so it is downloaded instead.
-- **First run:** the model is downloaded once to `~/.amnr/models/finbert-8f269ab/` (on Windows, `C:\Users\<you>\.amnr\...`) and checked against a fixed SHA-256 checksum. If the download fails (e.g. no internet), the app uses the dictionary instead.
-- **Speed (measured on a cloud CPU):** about 1 s to load the model, then about 0.8 s for 64 articles.
-- **Runs locally** with Microsoft's ONNX Runtime (`com.microsoft.onnxruntime:onnxruntime`, which includes Windows, macOS and Linux support). There is no Hugging Face account or key.
-- **License:** FinBERT is CC BY-NC-SA 4.0, so non-commercial use only, with credit to ProsusAI.
-- **Testing with the real model:** tests never download anything unless you ask them to. Either:
-  - put `FINBERT_DOWNLOAD=true` in your `.env`: `LocalFinbertSentimentClassifierTest.matchesPythonOnRealHeadlines` downloads the model the same way the app will, then checks the Java results against Python's. After the first run it reuses the file. It saves to `FINBERT_MODEL_DIR` if you set it (e.g. `FINBERT_MODEL_DIR=D:/models/finbert`, with forward slashes), otherwise to `~/.amnr/models/finbert-8f269ab/`; or
-  - download `onnx/model_quantized.onnx` yourself into a folder (keep the name `model_quantized.onnx`) and set `FINBERT_MODEL_DIR` to that folder; the same test then runs without downloading.
-
-  See `src/test/resources/finbert/README.md` for where the expected answers come from.
-### Stock profiles dataset (Use Case 7)
-`src/main/resources/stock_profiles.csv` lists 5,875 active US stocks (NYSE, NASDAQ, NYSE American) with `symbol, name, sector, industry, market_cap, description`. Semantic search ("best selling oil stocks") embeds these profiles, so it needs no Alpha Vantage requests to know what each company does.
-
-- **Source:** [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) by Jeroen Bouma, MIT License (see `src/main/resources/stock_profiles_LICENSE.txt`).
-- **Changes:** kept only non-delisted US common stocks (removed preferred shares, warrants, units, rights and notes), kept the first sentences of each description (at most about 300 characters), and blanked the generic placeholder descriptions.
-
-**Search model (Use Case 7, no API key):** [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by sentence-transformers (Apache 2.0) turns each company profile and each search into 384 numbers that capture its meaning, so similar meanings get similar numbers.
-- **Files:** the quantized ONNX model, `onnx/model_qint8.onnx` (23 MB), and `vocab.txt`, pinned to commit `1110a24`. They are downloaded once to `data/models/all-MiniLM-L6-v2/` and checked against fixed SHA-256 checksums.
-- **First search:** the 5,875 profiles are turned into numbers once (about 16 seconds) and saved to `data/profile_vectors.bin` (8.8 MB). Later runs load that file in about a second, and each search takes about a tenth of a second.
-- **Runs locally** with ONNX Runtime: no account, key or rate limit, and it works offline after the first download. If the model can't run, the search falls back to keyword matching.
-- **Why this model:** on 18 test searches, the 5× bigger `all-mpnet-base-v2` found no more of the expected companies (40 vs 41 in the top 10), and took 110 MB to download and 67 s to build the index.
+---
+## Screenshots
+| Search by company name | Search by description (Use Case 7) |
+|---|---|
+| ![Typing "apple" lists the matching companies](images/screenshots/search_company_name.png) | ![Typing "biggest banks" lists BAC, RY, HSBC, JPM and TD](images/screenshots/semantic_search.png) |
 
 ---
 ## Design Diagrams
-Diagrams are written in PlantUML in the `plantuml/` folder. To view one, open it in IntelliJ with the PlantUML Integration plugin, or paste it into the PlantUML web editor.
+Diagrams are written in PlantUML in `plantuml/`, with rendered images in `plantuml/images/`.
 
 ### UML Class Diagram
-- Use Case 7 (Semantic Search): [`plantuml/use_case_7_class_diagram.puml`](plantuml/use_case_7_class_diagram.puml)
-- Use Case 1 (Search Stock): [`plantuml/use_case_1_class_diagram.puml`](plantuml/use_case_1_class_diagram.puml)
+- Use Case 1, Search Stock: [`use_case_1_class_diagram.svg`](plantuml/images/use_case_1_class_diagram.svg) ([source](plantuml/use_case_1_class_diagram.puml))
+- Use Case 7, Semantic Search: [`use_case_7_class_diagram.svg`](plantuml/images/use_case_7_class_diagram.svg) ([source](plantuml/use_case_7_class_diagram.puml))
 
 ### Sequence Diagrams
-- Use Case 7 (Semantic Search): [`plantuml/use_case_7_sequence_diagram.puml`](plantuml/use_case_7_sequence_diagram.puml)
-- Use Case 1 (Search Stock): [`plantuml/use_case_1_sequence_diagram.puml`](plantuml/use_case_1_sequence_diagram.puml)
+- Use Case 1, Search Stock: [`use_case_1_sequence_diagram.svg`](plantuml/images/use_case_1_sequence_diagram.svg) ([source](plantuml/use_case_1_sequence_diagram.puml))
+- Use Case 7, Semantic Search: [`use_case_7_sequence_diagram.svg`](plantuml/images/use_case_7_sequence_diagram.svg) ([source](plantuml/use_case_7_sequence_diagram.puml))
 
 ---
 ## How to Run
 Requires JDK 11+ and Maven.
 
 1. Clone the repo and open it in IntelliJ as a Maven project.
-2. Run `app.Main` (or `mvn compile exec:java -Dexec.mainClass=app.Main`).
-3. `mvn compile` also runs CheckStyle (Google Java Style); fix any reported violations before opening a PR.
-   To see the same warnings in IntelliJ, install CheckStyle-IDEA, add `checkstyle/google_checks.xml`, and set the version to 10.26.1.
+2. Set the API keys (see [Setup](#setup)).
+3. Run `app.Main`, or `mvn compile exec:java -Dexec.mainClass=app.Main`.
+4. The app opens on a login screen; choose *Create account* the first time.
 
-API keys go in environment variables (or a local `.env`, which is git-ignored), never in source code.
+Accounts and watchlists are saved in `data/amnr.db` (created on first run, git-ignored), so each person has their own. Delete it to start over.
 
-The app opens on a login screen; choose *Create account* the first time. Accounts and watchlists are saved in `data/amnr.db` (created on first run, git-ignored), so each teammate has their own. Delete that file to start over.
-
-### Package layout (Clean Architecture)
-| Package | Layer | Contains |
-|---|---|---|
-| `entity` | Enterprise Business Rules | Domain objects (e.g. `Stock`) |
-| `use_case/<name>` | Application Business Rules | Interactor, input/output boundaries and data, data access interface |
-| `interface_adapter/<name>` | Interface Adapters | Controller, presenter, view model, state |
-| `view` | Frameworks & Drivers | Swing views |
-| `data_access` | Frameworks & Drivers | API clients and file persistence |
-| `app` | Main component | `Main` and `AppBuilder`, which wire everything together |
+To run the tests: `mvn test`.
 
 ---
 ## Notes
-[Any additional project information.]
+- **Clean Architecture:** each use case has its own sub-package in every layer:
+
+  | Package | Layer | Contains |
+  |---|---|---|
+  | `entity` | Enterprise Business Rules | Core data and rules |
+  | `use_case/<name>` | Application Business Rules | Interactor, boundaries, input and output data, data access interfaces |
+  | `interface_adapter/<name>` | Interface Adapters | Controller, presenter, view model, state |
+  | `view` | Frameworks & Drivers | Swing views |
+  | `data_access` | Frameworks & Drivers | API clients, caches, files and SQLite |
+  | `app` | Main | `Main` and `AppBuilder`, which wire everything together |
+
+- **Code style:** `mvn compile` runs CheckStyle (Google Java Style) and fails on any violation. To see the same warnings in IntelliJ, install CheckStyle-IDEA, add `checkstyle/google_checks.xml`, and set the version to 10.26.1.
+- **Tests:** about 670 JUnit tests: unit tests with fakes, integration tests against real SQLite files, and one opt-in live test (`RUN_LIVE_TESTS=true`) that calls the real APIs.
+- **Workflow:** every change goes through a reviewed pull request.

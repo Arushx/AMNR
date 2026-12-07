@@ -25,7 +25,7 @@ class PriceAlertPresenterTest {
   private int notifications;
 
   PriceAlertPresenterTest() {
-    viewModel.addListener(() -> notifications++);
+    viewModel.addPropertyChangeListener(event -> notifications++);
   }
 
   private void setTarget(AlertCondition condition, double target) {

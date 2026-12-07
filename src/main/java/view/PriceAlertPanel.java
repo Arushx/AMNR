@@ -2,7 +2,6 @@ package view;
 
 import interface_adapter.price_alert.PriceAlertState;
 import interface_adapter.price_alert.PriceAlertViewModel;
-import interface_adapter.price_alert.PriceAlertViewModelListener;
 import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SimulatePriceController;
 import java.awt.BorderLayout;
@@ -14,6 +13,8 @@ import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +46,7 @@ import view.tui.TuiPanel;
  *
  * <p>The panel only reads {@link PriceAlertViewModel} and calls the two controllers.
  */
-public class PriceAlertPanel extends TuiPanel implements PriceAlertViewModelListener {
+public class PriceAlertPanel extends TuiPanel implements PropertyChangeListener {
 
   private static final String CARD_FORM = "form";
   private static final String CARD_REPLAY = "replay";
@@ -123,7 +124,7 @@ public class PriceAlertPanel extends TuiPanel implements PriceAlertViewModelList
     this.viewModel = viewModel;
     this.shownSymbol = shownSymbol;
     this.onReplayChanged = onReplayChanged;
-    viewModel.addListener(this);
+    viewModel.addPropertyChangeListener(this);
 
     clock = new Timer(MILLIS_PER_SECOND, event -> simulateController.advance());
     clock.setInitialDelay(MILLIS_PER_SECOND);
@@ -416,7 +417,7 @@ public class PriceAlertPanel extends TuiPanel implements PriceAlertViewModelList
   }
 
   @Override
-  public void stateChanged() {
+  public void propertyChange(PropertyChangeEvent event) {
     // Set Price Target's presenter runs on a worker thread; Swing must be updated on the EDT.
     SwingUtilities.invokeLater(this::refresh);
   }

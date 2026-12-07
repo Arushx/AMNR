@@ -103,7 +103,7 @@ public class PriceAlertConsoleDemo {
     final SimulatePriceController simulateController =
         new SimulatePriceController(
             new SimulatePriceInteractor(simulations, new SimulatePricePresenter(alertViewModel)));
-    alertViewModel.addListener(() -> printAlert(alertViewModel.getState()));
+    alertViewModel.addPropertyChangeListener(event -> printAlert(alertViewModel.getState()));
 
     // Stand-in for the Swing timer: advance one day per tick while the replay is running.
     final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> {

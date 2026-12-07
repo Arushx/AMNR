@@ -34,7 +34,7 @@ public class SetPriceTargetPresenter implements SetPriceTargetOutputBoundary {
     state.setRunning(true);
 
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -42,7 +42,7 @@ public class SetPriceTargetPresenter implements SetPriceTargetOutputBoundary {
     final PriceAlertState state = viewModel.getState();
     state.setError(errorMessage);
     state.setNotification(null);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   static String targetText(String symbol, AlertCondition condition, double target) {

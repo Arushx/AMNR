@@ -41,7 +41,7 @@ public class SimulatePricePresenter implements SimulatePriceOutputBoundary {
     state.setFinished(outputData.getStatus() == SimulationStatus.FINISHED);
     state.setNotification(outputData.isHit() ? notification(outputData) : null);
     state.setError(null);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -50,7 +50,7 @@ public class SimulatePricePresenter implements SimulatePriceOutputBoundary {
     state.setError(errorMessage);
     state.setNotification(null);
     state.setRunning(false);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   /**

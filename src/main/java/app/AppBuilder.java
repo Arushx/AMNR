@@ -504,25 +504,18 @@ public class AppBuilder {
   /**
    * Builds the Risk Report engine (Use Case 8): data access, presenter, interactor and controller.
    *
-   * <p>Reads the Alpha Vantage key from the {@code ALPHA_VANTAGE_API_KEY} environment variable.
-   * The ticker is checked against the stock list in {@code data/listing_status.csv} before any
-   * prices are requested.
+   * <p>Uses the shared Alpha Vantage data access, so its requests count against the same rate
+   * limit as every other tab and reuse their cached price histories. The ticker is checked against
+   * the stock list in {@code data/listing_status.csv} before any prices are requested.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalArgumentException if the API key environment variable is not set
    */
   public AppBuilder addRiskReportUseCase() {
-    final AlphaVantageClient client =
-        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
-    final AlphaVantageParser parser = new AlphaVantageParser();
-    final AlphaVantageStockDataAccessObject stockDataAccess =
-        new AlphaVantageStockDataAccessObject(client, parser);
-    final FileStockListingDataAccessObject listingDataAccess =
-        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
-
+    connectToAlphaVantage();
     final RiskReportPresenter presenter = new RiskReportPresenter(riskReportViewModel);
     final RiskReportInputBoundary interactor =
-        new RiskReportInteractor(listingDataAccess, stockDataAccess, presenter);
+        new RiskReportInteractor(listingDataAccess, priceHistoryDataAccess, presenter);
     riskReportController = new RiskReportController(interactor);
     return this;
   }
@@ -572,8 +565,8 @@ public class AppBuilder {
    * Builds the Explain Movement engine (Use Case 4): which news likely moved a stock.
    *
    * <ul>
-   *   <li>Prices: Alpha Vantage ({@code ALPHA_VANTAGE_API_KEY}), reused for a few minutes so one
-   *       explanation costs one request.
+   *   <li>Prices: the shared Alpha Vantage connection ({@code ALPHA_VANTAGE_API_KEY}), reused
+   *       for a few minutes so one explanation costs one request.
    *   <li>News: Finnhub ({@code FINNHUB_API_KEY}), saved in {@code data/news-cache}. Without the
    *       key the app still starts and the box says the key is missing.
    *   <li>Sentiment: FinBERT, downloaded on the first explanation into {@code FINBERT_MODEL_DIR}
@@ -584,15 +577,9 @@ public class AppBuilder {
    * @throws IllegalArgumentException if the Alpha Vantage key environment variable is not set
    */
   public AppBuilder addExplainMovementUseCase() {
-    final AlphaVantageClient client =
-        new AlphaVantageClient(System.getenv("ALPHA_VANTAGE_API_KEY"));
-    final AlphaVantageParser parser = new AlphaVantageParser();
+    connectToAlphaVantage();
     final PriceHistoryDataAccessInterface prices =
-        new RecentPriceHistoryCache(
-            new AlphaVantageStockDataAccessObject(client, parser), PRICE_REUSE,
-            Clock.systemUTC());
-    final FileStockListingDataAccessObject listingDataAccess =
-        new FileStockListingDataAccessObject(LISTING_FILE, client, parser);
+        new RecentPriceHistoryCache(stockDataAccess, PRICE_REUSE, Clock.systemUTC());
     final FallbackSentimentClassifier sentiment =
         new FallbackSentimentClassifier(
             new LazyFinbertSentimentClassifier(

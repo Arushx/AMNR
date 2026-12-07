@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
+import java.beans.PropertyChangeEvent;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import use_case.search_stock.SearchStockMatchesOutputData;
@@ -16,11 +20,18 @@ class SearchStockPresenterTest {
   private static final LocalDate DAY = LocalDate.of(2026, 11, 13);
 
   private final SearchStockViewModel viewModel = new SearchStockViewModel();
-  private final SearchStockPresenter presenter = new SearchStockPresenter(viewModel);
+  private final ViewManagerModel viewManagerModel = new ViewManagerModel();
+  private final PairAnalysisViewModel pairAnalysisViewModel = new PairAnalysisViewModel();
+  private final SearchStockPresenter presenter =
+      new SearchStockPresenter(viewModel, viewManagerModel, pairAnalysisViewModel);
   private int notifications;
+  private final List<PropertyChangeEvent> pairEvents = new ArrayList<>();
+  private final List<PropertyChangeEvent> viewManagerEvents = new ArrayList<>();
 
   SearchStockPresenterTest() {
-    viewModel.addListener(() -> notifications++);
+    viewModel.addPropertyChangeListener(event -> notifications++);
+    pairAnalysisViewModel.addPropertyChangeListener(pairEvents::add);
+    viewManagerModel.addPropertyChangeListener(viewManagerEvents::add);
   }
 
   private static SearchStockOutputData output(double price, double change, double percent) {
@@ -140,5 +151,18 @@ class SearchStockPresenterTest {
     presenter.prepareSuccessView(withRange(1.0));
 
     assertEquals(List.of("12 NOV 2026", "13 NOV 2026"), viewModel.getState().getChartDateLabels());
+  }
+
+  @Test
+  void switchToPairAnalysisFillsStockAAndOpensThePairView() {
+    presenter.switchToPairAnalysisView("IBM");
+
+    assertEquals("IBM", pairAnalysisViewModel.getFirstTicker());
+    assertEquals(1, pairEvents.size());
+    assertEquals(
+        PairAnalysisViewModel.FIRST_TICKER_PROPERTY, pairEvents.get(0).getPropertyName());
+    assertEquals(PairAnalysisViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+    assertEquals(1, viewManagerEvents.size());
+    assertEquals(0, notifications);
   }
 }

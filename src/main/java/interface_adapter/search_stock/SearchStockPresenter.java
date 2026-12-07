@@ -1,5 +1,7 @@
 package interface_adapter.search_stock;
 
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -9,7 +11,10 @@ import use_case.search_stock.SearchStockMatchesOutputData;
 import use_case.search_stock.SearchStockOutputBoundary;
 import use_case.search_stock.SearchStockOutputData;
 
-/** Formats the search result for display and puts it in the view model. */
+/**
+ * Formats the search result for display and puts it in the view model. When the user wants to
+ * compare the shown stock, it fills Pair Analysis's Stock A and switches to that view.
+ */
 public class SearchStockPresenter implements SearchStockOutputBoundary {
 
   private static final DateTimeFormatter AS_OF_FORMAT =
@@ -22,14 +27,23 @@ public class SearchStockPresenter implements SearchStockOutputBoundary {
   private static final String NO_VALUE = "—";
 
   private final SearchStockViewModel viewModel;
+  private final ViewManagerModel viewManagerModel;
+  private final PairAnalysisViewModel pairAnalysisViewModel;
 
   /**
    * Creates the presenter.
    *
    * @param viewModel where the formatted result goes
+   * @param viewManagerModel switches the active view
+   * @param pairAnalysisViewModel what the pair analysis view shows
    */
-  public SearchStockPresenter(SearchStockViewModel viewModel) {
+  public SearchStockPresenter(
+      SearchStockViewModel viewModel,
+      ViewManagerModel viewManagerModel,
+      PairAnalysisViewModel pairAnalysisViewModel) {
     this.viewModel = viewModel;
+    this.viewManagerModel = viewManagerModel;
+    this.pairAnalysisViewModel = pairAnalysisViewModel;
   }
 
   @Override
@@ -66,7 +80,7 @@ public class SearchStockPresenter implements SearchStockOutputBoundary {
     state.setError(null);
 
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -85,13 +99,22 @@ public class SearchStockPresenter implements SearchStockOutputBoundary {
     state.setError(null);
 
     viewModel.setState(state);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
   public void prepareFailView(String errorMessage) {
     final SearchStockState state = viewModel.getState();
     state.setError(errorMessage);
-    viewModel.notifyStateChanged();
+    viewModel.firePropertyChange();
+  }
+
+  @Override
+  public void switchToPairAnalysisView(String symbol) {
+    pairAnalysisViewModel.setFirstTicker(symbol);
+    pairAnalysisViewModel.fireFirstTickerChanged();
+
+    viewManagerModel.setActiveView(PairAnalysisViewModel.VIEW_NAME);
+    viewManagerModel.firePropertyChange();
   }
 }

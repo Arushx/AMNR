@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import interface_adapter.ViewModel;
 import java.beans.PropertyChangeEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -73,7 +74,7 @@ class RiskReportPresenterTest {
     assertNull(viewModel.getError());
 
     assertEquals(1, events.size());
-    assertEquals(RiskReportViewModel.VIEW_NAME, events.get(0).getPropertyName());
+    assertEquals(ViewModel.STATE_PROPERTY, events.get(0).getPropertyName());
     assertSame(viewModel, events.get(0).getNewValue());
   }
 

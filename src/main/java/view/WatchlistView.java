@@ -1,13 +1,13 @@
 package view;
 
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logout.LogoutController;
 import interface_adapter.price_alert.PriceAlertViewModel;
 import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockState;
 import interface_adapter.search_stock.SearchStockViewModel;
-import interface_adapter.search_stock.SearchStockViewModelListener;
 import interface_adapter.watchlist.WatchlistController;
 import interface_adapter.watchlist.WatchlistViewModel;
 import java.awt.BorderLayout;
@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
-import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -54,8 +53,7 @@ import view.tui.TuiPanel;
  * only reads {@link SearchStockViewModel}, {@link WatchlistViewModel}, {@link LoggedInViewModel}
  * and {@link PriceAlertViewModel}, and calls the controllers.
  */
-public class WatchlistView extends JPanel
-    implements SearchStockViewModelListener, PropertyChangeListener {
+public class WatchlistView extends JPanel implements PropertyChangeListener {
 
   /** The card name of this tab. */
   public static final String VIEW_NAME = "watchlist";
@@ -65,7 +63,6 @@ public class WatchlistView extends JPanel
 
   private final SearchStockController controller;
   private final SearchStockViewModel viewModel;
-  private final Consumer<String> openInResearch;
   private final WatchlistController watchlistController;
   private final WatchlistViewModel watchlistViewModel;
   private final LoggedInViewModel loggedInViewModel;
@@ -111,11 +108,10 @@ public class WatchlistView extends JPanel
    *
    * @param controller starts a stock search
    * @param viewModel the search result to display
-   * @param openInResearch called with a ticker when the user wants to compare it in Research
    * @param watchlistController adds, removes and loads saved stocks
    * @param watchlistViewModel the logged-in user's saved stocks
    * @param loggedInViewModel who is logged in; the watchlist reloads when it changes
-   * @param logout called when the user presses LOG OUT
+   * @param logoutController logs the user out
    * @param setTargetController starts a price alert replay
    * @param simulateController advances, pauses and resumes the replay
    * @param priceAlertViewModel the replay to display
@@ -123,22 +119,20 @@ public class WatchlistView extends JPanel
   public WatchlistView(
       SearchStockController controller,
       SearchStockViewModel viewModel,
-      Consumer<String> openInResearch,
       WatchlistController watchlistController,
       WatchlistViewModel watchlistViewModel,
       LoggedInViewModel loggedInViewModel,
-      Runnable logout,
+      LogoutController logoutController,
       SetPriceTargetController setTargetController,
       SimulatePriceController simulateController,
       PriceAlertViewModel priceAlertViewModel) {
     super(new BorderLayout(16, 16));
     this.controller = controller;
     this.viewModel = viewModel;
-    this.openInResearch = openInResearch;
     this.watchlistController = watchlistController;
     this.watchlistViewModel = watchlistViewModel;
     this.loggedInViewModel = loggedInViewModel;
-    viewModel.addListener(this);
+    viewModel.addPropertyChangeListener(this);
     watchlistViewModel.addPropertyChangeListener(this);
     loggedInViewModel.addPropertyChangeListener(this);
     priceAlertPanel =
@@ -151,7 +145,7 @@ public class WatchlistView extends JPanel
 
     setBackground(Theme.BG);
     setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-    add(buildWatchlist(logout), BorderLayout.WEST);
+    add(buildWatchlist(logoutController), BorderLayout.WEST);
 
     final JPanel main = new JPanel(new BorderLayout(0, 16));
     main.setOpaque(false);
@@ -163,7 +157,7 @@ public class WatchlistView extends JPanel
     bindSlashToSearch();
   }
 
-  private JComponent buildWatchlist(Runnable logout) {
+  private JComponent buildWatchlist(LogoutController logoutController) {
     final TuiPanel panel = new TuiPanel(WatchlistViewModel.TITLE, watchlistCount);
     watchlistCount.setText(watchlistViewModel.getCountText());
 
@@ -186,7 +180,8 @@ public class WatchlistView extends JPanel
 
     final TuiButton logoutButton =
         new TuiButton(WatchlistViewModel.LOGOUT_LABEL, TuiButton.Style.GHOST);
-    logoutButton.addActionListener(event -> logout.run());
+    logoutButton.addActionListener(
+        event -> logoutController.execute(loggedInViewModel.getUsername()));
     final JPanel account = new JPanel(new BorderLayout(8, 0));
     account.setOpaque(false);
     account.add(signedInLabel, BorderLayout.CENTER);
@@ -260,7 +255,8 @@ public class WatchlistView extends JPanel
     watchButton.addActionListener(event -> toggleWatched());
     final TuiButton compare =
         new TuiButton(SearchStockViewModel.COMPARE_LABEL, TuiButton.Style.GHOST);
-    compare.addActionListener(event -> openInResearch.accept(symbolLabel.getText()));
+    compare.addActionListener(
+        event -> controller.switchToPairAnalysis(viewModel.getState().getSymbol()));
     final JPanel actions = TuiPanel.row(8, watchButton, compare);
     final JPanel actionsHolder = new JPanel(new BorderLayout());
     actionsHolder.setOpaque(false);
@@ -396,12 +392,6 @@ public class WatchlistView extends JPanel
     }.execute();
   }
 
-  @Override
-  public void stateChanged() {
-    // The presenter runs on the background worker thread; Swing must be updated on the EDT.
-    SwingUtilities.invokeLater(this::refresh);
-  }
-
   /** Copies the view model onto the screen. */
   private void refresh() {
     final SearchStockState state = viewModel.getState();
@@ -483,8 +473,11 @@ public class WatchlistView extends JPanel
 
   @Override
   public void propertyChange(PropertyChangeEvent event) {
-    // Run later, so a login finishes before the watchlist use case starts.
-    if (event.getSource() == loggedInViewModel) {
+    // Presenters may run on a background worker thread; Swing must be updated on the EDT.
+    if (event.getSource() == viewModel) {
+      SwingUtilities.invokeLater(this::refresh);
+    } else if (event.getSource() == loggedInViewModel) {
+      // Run later, so a login finishes before the watchlist use case starts.
       SwingUtilities.invokeLater(this::userChanged);
     } else {
       SwingUtilities.invokeLater(this::refreshWatchlist);

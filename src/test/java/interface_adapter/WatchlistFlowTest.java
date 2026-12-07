@@ -9,6 +9,8 @@ import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
+import interface_adapter.logout.LogoutController;
+import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import use_case.UserStorageException;
 import use_case.WatchlistStorageException;
 import use_case.login.LoginInteractor;
+import use_case.logout.LogoutInteractor;
 import use_case.signup.SignupInteractor;
 import use_case.watchlist.WatchlistInteractor;
 
@@ -67,6 +70,16 @@ class WatchlistFlowTest {
     assertEquals("Removed AAPL", watchlistViewModel.getMessage());
     reopened.view(username);
     assertEquals(List.of("MSFT"), watchlistViewModel.getSymbols());
+
+    new LogoutController(
+            new LogoutInteractor(
+                new LogoutPresenter(
+                    viewManagerModel, loggedInViewModel, loginViewModel, watchlistViewModel)))
+        .execute(username);
+    assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getActiveView());
+    assertEquals("demo", loginViewModel.getUsername());
+    assertEquals("", loggedInViewModel.getUsername());
+    assertEquals(List.of(), watchlistViewModel.getSymbols());
 
     logIn(users, "other");
     reopened.view(loggedInViewModel.getUsername());

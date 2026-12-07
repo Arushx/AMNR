@@ -9,6 +9,8 @@ import data_access.FileStockListingDataAccessObject;
 import data_access.MiniLmModelFiles;
 import data_access.OnnxTextEmbedder;
 import data_access.ResourceStockProfileDataAccessObject;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockState;
@@ -81,7 +83,8 @@ public class SearchStockConsoleDemo {
     final SearchStockController controller =
         new SearchStockController(
             new SearchStockInteractor(
-                listings, dataAccess, dataAccess, new SearchStockPresenter(viewModel), ranker));
+                listings, dataAccess, dataAccess, new SearchStockPresenter(
+                    viewModel, new ViewManagerModel(), new PairAnalysisViewModel()), ranker));
 
     final SemanticSearchViewModel semanticViewModel = new SemanticSearchViewModel();
     final SemanticSearchController semanticController =
@@ -89,8 +92,8 @@ public class SearchStockConsoleDemo {
             new SemanticSearchInteractor(ranker, new SemanticSearchPresenter(semanticViewModel)));
 
     // Stand-ins for the views: when a view model changes, print what the screen would show.
-    viewModel.addListener(() -> print(viewModel.getState()));
-    semanticViewModel.addListener(() -> printSemantic(semanticViewModel.getState()));
+    viewModel.addPropertyChangeListener(event -> print(viewModel.getState()));
+    semanticViewModel.addPropertyChangeListener(event -> printSemantic(semanticViewModel.getState()));
 
     System.out.println(online
         ? "ONLINE: real Alpha Vantage data (2 requests per search)."

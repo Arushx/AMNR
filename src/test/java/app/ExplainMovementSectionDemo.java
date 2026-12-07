@@ -4,6 +4,7 @@ import interface_adapter.explain_movement.ExplainMovementController;
 import interface_adapter.explain_movement.ExplainMovementPresenter;
 import interface_adapter.explain_movement.ExplainMovementViewModel;
 import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logout.LogoutController;
 import interface_adapter.price_alert.PriceAlertViewModel;
 import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SimulatePriceController;
@@ -21,6 +22,8 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import use_case.explain_movement.ExplainMovementOutputData;
+import use_case.search_stock.SearchStockInputBoundary;
+import use_case.search_stock.SearchStockInputData;
 import use_case.watchlist.WatchlistInputBoundary;
 import use_case.watchlist.WatchlistInputData;
 import view.ExplainMovementSection;
@@ -58,18 +61,29 @@ public final class ExplainMovementSectionDemo {
     SwingUtilities.invokeLater(ExplainMovementSectionDemo::show);
   }
 
+  /** Search does nothing here; the demo shows a made-up stock instead. */
+  private static final SearchStockInputBoundary NO_SEARCH =
+      new SearchStockInputBoundary() {
+        @Override
+        public void execute(SearchStockInputData inputData) {
+        }
+
+        @Override
+        public void switchToPairAnalysis(String symbol) {
+        }
+      };
+
   static JFrame show() {
     Theme.install();
     final SearchStockViewModel searchViewModel = new SearchStockViewModel();
     final WatchlistView watchlist =
         new WatchlistView(
-            new SearchStockController(input -> { }),
+            new SearchStockController(NO_SEARCH),
             searchViewModel,
-            t -> { },
             new WatchlistController(NO_WATCHLIST),
             new WatchlistViewModel(),
             new LoggedInViewModel(),
-            () -> { },
+            new LogoutController(input -> { }),
             new SetPriceTargetController(input -> { }),
             new SimulatePriceController(input -> { }),
             new PriceAlertViewModel());
@@ -87,7 +101,7 @@ public final class ExplainMovementSectionDemo {
             controller, viewModel, searchViewModel, watchlist::getSelectedRange));
 
     searchViewModel.setState(madeUpStock());
-    searchViewModel.notifyStateChanged();
+    searchViewModel.firePropertyChange();
 
     final JFrame frame = new JFrame("Explain movement demo (made-up data)");
     frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);

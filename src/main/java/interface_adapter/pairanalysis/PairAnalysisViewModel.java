@@ -1,20 +1,24 @@
 package interface_adapter.pairanalysis;
 
-import java.beans.PropertyChangeListener;
-import java.beans.PropertyChangeSupport;
+import interface_adapter.ViewModel;
 import java.util.List;
 
 /**
  * Stores the information the pair analysis view needs to display.
  *
  * <p>Every piece of text the view shows comes from here: the fixed labels below, and the results
- * the presenter writes before calling {@link #firePropertyChanged()}. The view registers with
+ * the presenter writes before calling {@link #firePropertyChange()}. The view registers with
  * {@link #addPropertyChangeListener} and redraws from the getters when alerted. The view does no
  * formatting of its own.
  */
-public class PairAnalysisViewModel {
+public class PairAnalysisViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "pair analysis";
+  /**
+   * The event name {@link #fireFirstTickerChanged()} uses, so the view fills Stock A only when
+   * asked to and not on every result.
+   */
+  public static final String FIRST_TICKER_PROPERTY = "first ticker";
   /** The label of this view's pill on the Research tab. */
   public static final String SUBTAB_TITLE = "Pair analysis";
 
@@ -40,8 +44,7 @@ public class PairAnalysisViewModel {
   public static final String RETURNS_CHART_TITLE = "Daily returns";
   public static final String RETURNS_CHART_EMPTY = "Analyze a pair to see returns";
 
-  private final PropertyChangeSupport support = new PropertyChangeSupport(this);
-
+  private String firstTicker = "";
   private String pairText = "";
   private String correlationText = "";
   private String detailText = "";
@@ -61,6 +64,24 @@ public class PairAnalysisViewModel {
   private List<Double> spreadScores = List.of();
   private List<Double> firstReturns = List.of();
   private List<Double> secondReturns = List.of();
+
+  /** Creates the view model with nothing analyzed yet. */
+  public PairAnalysisViewModel() {
+    super(VIEW_NAME);
+  }
+
+  /**
+   * Returns the ticker to put in the Stock A field, e.g. from "Compare in Research".
+   *
+   * @return the ticker, or "" when none was given
+   */
+  public String getFirstTicker() {
+    return firstTicker;
+  }
+
+  public void setFirstTicker(String firstTicker) {
+    this.firstTicker = firstTicker;
+  }
 
   /**
    * Returns the stocks that were compared, e.g. "KO (Coca-Cola Co) &amp; PEP (PepsiCo Inc)".
@@ -326,19 +347,10 @@ public class PairAnalysisViewModel {
   }
 
   /**
-   * Alerts listening views that the stored information changed. The old value is null so the
-   * event fires even if nothing visibly differs (e.g. the same error twice in a row).
+   * Alerts listening views that {@link #getFirstTicker()} changed, under {@link
+   * #FIRST_TICKER_PROPERTY}.
    */
-  public void firePropertyChanged() {
-    support.firePropertyChange(VIEW_NAME, null, this);
-  }
-
-  /**
-   * Registers a view to be alerted when the stored information changes.
-   *
-   * @param listener usually the view
-   */
-  public void addPropertyChangeListener(PropertyChangeListener listener) {
-    support.addPropertyChangeListener(listener);
+  public void fireFirstTickerChanged() {
+    firePropertyChange(FIRST_TICKER_PROPERTY);
   }
 }

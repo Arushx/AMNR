@@ -35,7 +35,7 @@ public class SelectStrategyPresenter implements SelectStrategyOutputBoundary {
     state.setStockLabels(stockLabels);
     state.setTickers(resize(viewModel.getState().getTickers(), stockLabels.size()));
     viewModel.setState(state);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
@@ -43,7 +43,7 @@ public class SelectStrategyPresenter implements SelectStrategyOutputBoundary {
     final StrategiesState state = new StrategiesState(viewModel.getState());
     state.setError(errorMessage);
     viewModel.setState(state);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   /** Keeps the first {@code size} tickers, adding blank ones if there are fewer. */

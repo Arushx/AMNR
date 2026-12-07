@@ -28,6 +28,8 @@ import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
+import interface_adapter.logout.LogoutController;
+import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.pairanalysis.PairAnalysisController;
 import interface_adapter.pairanalysis.PairAnalysisPresenter;
 import interface_adapter.pairanalysis.PairAnalysisViewModel;
@@ -56,10 +58,7 @@ import interface_adapter.strategies.StrategiesViewModel;
 import interface_adapter.watchlist.WatchlistController;
 import interface_adapter.watchlist.WatchlistPresenter;
 import interface_adapter.watchlist.WatchlistViewModel;
-import java.awt.BorderLayout;
-import java.awt.CardLayout;
 import java.awt.Dimension;
-import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -70,12 +69,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.KeyStroke;
-import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 import use_case.NewsDataAccessInterface;
 import use_case.NewsUnavailableException;
@@ -91,6 +85,7 @@ import use_case.explain_movement.ExtractiveMoveSummarizer;
 import use_case.explain_movement.FallbackSentimentClassifier;
 import use_case.explain_movement.LexiconSentimentClassifier;
 import use_case.login.LoginInteractor;
+import use_case.logout.LogoutInteractor;
 import use_case.pairanalysis.PairAnalysisInputBoundary;
 import use_case.pairanalysis.PairAnalysisInteractor;
 import use_case.risk_report.RiskReportInputBoundary;
@@ -120,17 +115,15 @@ import view.ResearchView;
 import view.RiskReportView;
 import view.SignupView;
 import view.StrategiesView;
+import view.ViewManager;
 import view.WatchlistView;
-import view.tui.Shortcuts;
-import view.tui.TabBar;
-import view.tui.Theme;
 
 /**
  * Assembles the Clean Architecture engine for each use case and wires it into one window.
  *
  * <p>This is the "Main component": the only place that knows about concrete classes from every
- * layer. Each use case lead adds an {@code addXView()} method that registers their view in
- * {@link #cardPanel}, and an {@code addXUseCase()} method that creates the data access object,
+ * layer. Each use case lead adds an {@code addXView()} method that registers their view with the
+ * {@link ViewManager}, and an {@code addXUseCase()} method that creates the data access object,
  * presenter, interactor and controller and connects them. Calls are chained in {@link Main}.
  */
 public class AppBuilder {
@@ -149,22 +142,18 @@ public class AppBuilder {
   private static final Path MODEL_FOLDER = Path.of("data", "models", "all-MiniLM-L6-v2");
   private static final Path VECTOR_FILE = Path.of("data", "profile_vectors.bin");
 
-  private final CardLayout cardLayout = new CardLayout();
-  private final JPanel cardPanel = new JPanel(cardLayout);
-
-  /** The whole window's screens: log in, sign up, and the tabs ({@link #APP_SCREEN}). */
-  private final CardLayout screenLayout = new CardLayout();
-  private final JPanel screenPanel = new JPanel(screenLayout);
-  private String activeScreen = APP_SCREEN;
-
+  /** Presenters set the active view here; the view manager shows it. */
   private final ViewManagerModel viewManagerModel = new ViewManagerModel();
+  private final ViewManager viewManager = new ViewManager(viewManagerModel);
+  /** The view shown at start: the tabs, or the login screen once it is added. */
+  private String startView = APP_SCREEN;
+
   private final LoggedInViewModel loggedInViewModel = new LoggedInViewModel();
   private final LoginViewModel loginViewModel = new LoginViewModel();
   private final SignupViewModel signupViewModel = new SignupViewModel();
   private LoginController loginController;
   private SignupController signupController;
-  private LoginView loginView;
-  private SignupView signupView;
+  private LogoutController logoutController;
 
   private final WatchlistViewModel watchlistViewModel = new WatchlistViewModel();
   private WatchlistController watchlistController;
@@ -202,9 +191,7 @@ public class AppBuilder {
   private SelectStrategyController selectStrategyController;
   private BacktestController backtestController;
 
-  private final TabBar tabBar = new TabBar(this::showTab);
   private WatchlistView watchlistView;
-  private PairAnalysisView pairAnalysisView;
   private ResearchView researchView;
 
   /**
@@ -233,6 +220,20 @@ public class AppBuilder {
   }
 
   /**
+   * Builds the Log Out engine: presenter, interactor and controller. Uses no storage, since who is
+   * logged in lives only on screen.
+   *
+   * @return this builder, so calls can be chained
+   */
+  public AppBuilder addLogoutUseCase() {
+    final LogoutPresenter presenter =
+        new LogoutPresenter(
+            viewManagerModel, loggedInViewModel, loginViewModel, watchlistViewModel);
+    logoutController = new LogoutController(new LogoutInteractor(presenter));
+    return this;
+  }
+
+  /**
    * Adds the login and signup screens. Once added, the app starts on the login screen and the
    * tabs open only after a login. Call {@link #addAuthUseCases()} first.
    *
@@ -243,17 +244,11 @@ public class AppBuilder {
     if (loginController == null) {
       throw new IllegalStateException("call addAuthUseCases() before addAuthViews()");
     }
-    loginView =
-        new LoginView(loginController, loginViewModel, () -> showScreen(SignupViewModel.VIEW_NAME));
-    signupView =
-        new SignupView(
-            signupController, signupViewModel, () -> showScreen(LoginViewModel.VIEW_NAME));
-    screenPanel.add(loginView, LoginViewModel.VIEW_NAME);
-    screenPanel.add(signupView, SignupViewModel.VIEW_NAME);
-    activeScreen = LoginViewModel.VIEW_NAME;
-    // Presenters change the active view; switch screens to match.
-    viewManagerModel.addPropertyChangeListener(
-        event -> showScreen(viewManagerModel.getActiveView()));
+    viewManager.addScreen(
+        LoginViewModel.VIEW_NAME, new LoginView(loginController, loginViewModel));
+    viewManager.addScreen(
+        SignupViewModel.VIEW_NAME, new SignupView(signupController, signupViewModel));
+    startView = LoginViewModel.VIEW_NAME;
     return this;
   }
 
@@ -299,7 +294,8 @@ public class AppBuilder {
   public AppBuilder addSearchStockUseCase() {
     connectToAlphaVantage();
 
-    final SearchStockPresenter presenter = new SearchStockPresenter(searchStockViewModel);
+    final SearchStockPresenter presenter =
+        new SearchStockPresenter(searchStockViewModel, viewManagerModel, pairAnalysisViewModel);
     final SearchStockInputBoundary interactor =
         new SearchStockInteractor(
             listingDataAccess,
@@ -447,8 +443,8 @@ public class AppBuilder {
 
   /**
    * Adds tab 1, Watchlist and stock search. Call {@link #addSearchStockUseCase()},
-   * {@link #addWatchlistUseCase()} and {@link #addPriceAlertUseCases()} first, since the tab needs
-   * their controllers.
+   * {@link #addWatchlistUseCase()}, {@link #addLogoutUseCase()} and {@link
+   * #addPriceAlertUseCases()} first, since the tab needs their controllers.
    *
    * @return this builder, so calls can be chained
    * @throws IllegalStateException if the use cases have not been added yet
@@ -463,19 +459,21 @@ public class AppBuilder {
     if (setPriceTargetController == null) {
       throw new IllegalStateException("call addPriceAlertUseCases() before addWatchlistTab()");
     }
+    if (logoutController == null) {
+      throw new IllegalStateException("call addLogoutUseCase() before addWatchlistTab()");
+    }
     watchlistView =
         new WatchlistView(
             searchStockController,
             searchStockViewModel,
-            this::openInResearch,
             watchlistController,
             watchlistViewModel,
             loggedInViewModel,
-            this::logout,
+            logoutController,
             setPriceTargetController,
             simulatePriceController,
             priceAlertViewModel);
-    addTab(WatchlistView.VIEW_NAME, "Watchlist", watchlistView);
+    viewManager.addTab(WatchlistView.VIEW_NAME, "Watchlist", watchlistView);
     return this;
   }
 
@@ -490,11 +488,16 @@ public class AppBuilder {
     if (pairAnalysisController == null) {
       throw new IllegalStateException("call addPairAnalysisUseCase() before addResearchTab()");
     }
-    pairAnalysisView = new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
+    final PairAnalysisView pairAnalysisView =
+        new PairAnalysisView(pairAnalysisController, pairAnalysisViewModel);
     researchView = new ResearchView();
-    researchView.addSubtab(
-        pairAnalysisView.getViewName(), PairAnalysisViewModel.SUBTAB_TITLE, pairAnalysisView);
-    addTab(ResearchView.VIEW_NAME, "Research", researchView);
+    viewManager.addTab(ResearchView.VIEW_NAME, "Research", researchView);
+    viewManager.addSubtab(
+        ResearchView.VIEW_NAME,
+        researchView,
+        pairAnalysisView.getViewName(),
+        PairAnalysisViewModel.SUBTAB_TITLE,
+        pairAnalysisView);
     return this;
   }
 
@@ -538,8 +541,12 @@ public class AppBuilder {
     }
     final RiskReportView riskReportView =
         new RiskReportView(riskReportController, riskReportViewModel);
-    researchView.addSubtab(
-        riskReportView.getViewName(), RiskReportViewModel.SUBTAB_TITLE, riskReportView);
+    viewManager.addSubtab(
+        ResearchView.VIEW_NAME,
+        researchView,
+        riskReportView.getViewName(),
+        RiskReportViewModel.SUBTAB_TITLE,
+        riskReportView);
     return this;
   }
 
@@ -557,7 +564,7 @@ public class AppBuilder {
     }
     final StrategiesView strategiesView =
         new StrategiesView(selectStrategyController, backtestController, strategiesViewModel);
-    addTab(strategiesView.getViewName(), "Strategies", strategiesView);
+    viewManager.addTab(strategiesView.getViewName(), "Strategies", strategiesView);
     return this;
   }
 
@@ -658,52 +665,14 @@ public class AppBuilder {
    * @return the configured, not yet visible, main window
    */
   public JFrame build() {
-    if (cardPanel.getComponentCount() == 0) {
-      // Placeholder until the first view is added; remove once a real view exists.
-      cardPanel.add(new JLabel(TITLE + " - no views yet", SwingConstants.CENTER), "placeholder");
-    }
     final JFrame application = new JFrame(TITLE);
     application.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-    final JPanel tabs = new JPanel(new BorderLayout());
-    tabs.setBackground(Theme.BG);
-    tabs.add(tabBar, BorderLayout.NORTH);
-    tabs.add(cardPanel, BorderLayout.CENTER);
-    screenPanel.add(tabs, APP_SCREEN);
-    screenPanel.setBackground(Theme.BG);
-    bindTabKeys(screenPanel);
-    application.setContentPane(screenPanel);
+    application.setContentPane(viewManager);
     application.setMinimumSize(new Dimension(1100, 720));
     application.setPreferredSize(new Dimension(1440, 900));
-    final String firstTab = tabBar.keyAt(1);
-    if (firstTab != null) {
-      showTab(firstTab);
-    }
-    showScreen(activeScreen);
-    return application;
-  }
-
-  /** Shows a whole-window screen: {@link #APP_SCREEN}, or the login or signup screen. */
-  private void showScreen(String screen) {
-    activeScreen = screen;
-    screenLayout.show(screenPanel, screen);
-    if (LoginViewModel.VIEW_NAME.equals(screen) && loginView != null) {
-      loginView.focusFirstField();
-    } else if (SignupViewModel.VIEW_NAME.equals(screen) && signupView != null) {
-      signupView.focusFirstField();
-    }
-  }
-
-  /** Forgets who is logged in, clears their watchlist from the screen and shows the login. */
-  private void logout() {
-    loggedInViewModel.setUsername("");
-    loggedInViewModel.firePropertyChange();
-    watchlistViewModel.setUsername("");
-    watchlistViewModel.setSymbols(List.of());
-    watchlistViewModel.setMessage(null);
-    watchlistViewModel.setError(null);
-    watchlistViewModel.firePropertyChange();
-    viewManagerModel.setActiveView(LoginViewModel.VIEW_NAME);
+    viewManagerModel.setActiveView(startView);
     viewManagerModel.firePropertyChange();
+    return application;
   }
 
   /** Returns the database file's path, creating the data folder if needed. */
@@ -734,47 +703,5 @@ public class AppBuilder {
       }
     }
     return strategies;
-  }
-
-  private void addTab(String key, String title, JComponent view) {
-    cardPanel.add(view, key);
-    tabBar.addTab(key, title);
-  }
-
-  private void showTab(String key) {
-    if (!tabBar.isTabEnabled(key)) {
-      return;
-    }
-    cardLayout.show(cardPanel, key);
-    tabBar.setActive(key);
-  }
-
-  /**
-   * Switches to Research's Pair analysis subtab with the ticker in Stock A; used by Watchlist's
-   * "Compare" button.
-   */
-  private void openInResearch(String ticker) {
-    if (pairAnalysisView != null) {
-      pairAnalysisView.setFirstTicker(ticker);
-      researchView.showSubtab(pairAnalysisView.getViewName());
-      showTab(ResearchView.VIEW_NAME);
-    }
-  }
-
-  /**
-   * The number keys open the tab with that number, except while the user is typing or the tabs
-   * are hidden behind the login screen.
-   */
-  private void bindTabKeys(JComponent root) {
-    for (int number = 1; number <= 9; number++) {
-      final int tab = number;
-      Shortcuts.bindOutsideText(
-          root, KeyStroke.getKeyStroke(KeyEvent.VK_0 + tab, 0), "openTab" + tab, () -> {
-            final String key = tabBar.keyAt(tab);
-            if (key != null && APP_SCREEN.equals(activeScreen)) {
-              showTab(key);
-            }
-          });
-    }
   }
 }

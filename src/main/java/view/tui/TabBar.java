@@ -3,9 +3,7 @@ package view.tui;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -20,7 +18,6 @@ public class TabBar extends JPanel {
 
   private final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
   private final Map<String, TuiButton> buttons = new LinkedHashMap<>();
-  private final List<String> order = new ArrayList<>();
   private final Consumer<String> onSelect;
 
   /**
@@ -58,10 +55,8 @@ public class TabBar extends JPanel {
     final int number = buttons.size() + 1;
     final TuiButton button =
         new TuiButton(number + " " + title.toUpperCase(java.util.Locale.US), TuiButton.Style.TAB);
-    button.setToolTipText("Press " + number);
     button.addActionListener(event -> onSelect.accept(key));
     buttons.put(key, button);
-    order.add(key);
     tabs.add(button);
   }
 
@@ -78,7 +73,7 @@ public class TabBar extends JPanel {
       return;
     }
     button.setEnabled(enabled);
-    button.setToolTipText(enabled ? "Press " + (order.indexOf(key) + 1) : reason);
+    button.setToolTipText(enabled ? null : reason);
     button.setCursor(
         Cursor.getPredefinedCursor(enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
   }
@@ -103,15 +98,5 @@ public class TabBar extends JPanel {
     for (Map.Entry<String, TuiButton> entry : buttons.entrySet()) {
       entry.getValue().setActive(entry.getKey().equals(key));
     }
-  }
-
-  /**
-   * Returns the key of the tab at a position, counting from 1.
-   *
-   * @param number the tab number
-   * @return the key, or null if there is no such tab
-   */
-  public String keyAt(int number) {
-    return number >= 1 && number <= order.size() ? order.get(number - 1) : null;
   }
 }

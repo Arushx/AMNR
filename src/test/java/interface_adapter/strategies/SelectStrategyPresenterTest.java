@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import interface_adapter.ViewModel;
 import java.beans.PropertyChangeEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,8 +52,8 @@ class SelectStrategyPresenterTest {
     assertNull(state.getError());
 
     assertEquals(1, events.size());
-    assertEquals(StrategiesViewModel.VIEW_NAME, events.get(0).getPropertyName());
-    assertSame(state, events.get(0).getNewValue());
+    assertEquals(ViewModel.STATE_PROPERTY, events.get(0).getPropertyName());
+    assertSame(viewModel, events.get(0).getNewValue());
   }
 
   @Test

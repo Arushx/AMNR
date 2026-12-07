@@ -3,6 +3,8 @@ package view;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupViewModel;
 import java.awt.BorderLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JLabel;
@@ -34,13 +36,20 @@ public class SignupView extends JPanel implements PropertyChangeListener {
    *
    * @param controller runs the signup use case
    * @param viewModel what the form shows
-   * @param openLogin called when the user wants to go back to the login screen
    */
-  public SignupView(SignupController controller, SignupViewModel viewModel, Runnable openLogin) {
+  public SignupView(SignupController controller, SignupViewModel viewModel) {
     super(new BorderLayout());
     this.controller = controller;
     this.viewModel = viewModel;
     viewModel.addPropertyChangeListener(this);
+    // The view manager shows this screen by making it visible; put the cursor in the form then.
+    addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentShown(ComponentEvent event) {
+            focusFirstField();
+          }
+        });
 
     final TuiButton signup =
         new TuiButton(SignupViewModel.SIGNUP_BUTTON_LABEL, TuiButton.Style.PRIMARY);
@@ -51,7 +60,7 @@ public class SignupView extends JPanel implements PropertyChangeListener {
 
     final TuiButton toLogin =
         new TuiButton(SignupViewModel.TO_LOGIN_BUTTON_LABEL, TuiButton.Style.GHOST);
-    toLogin.addActionListener(event -> openLogin.run());
+    toLogin.addActionListener(event -> controller.switchToLoginView());
 
     final AuthForm form = new AuthForm();
     form.addField(SignupViewModel.USERNAME_LABEL, usernameField);
@@ -68,8 +77,8 @@ public class SignupView extends JPanel implements PropertyChangeListener {
         BorderLayout.CENTER);
   }
 
-  /** Puts the cursor in the username field; call when the screen is shown. */
-  public void focusFirstField() {
+  /** Puts the cursor in the username field. */
+  private void focusFirstField() {
     usernameField.requestFocusInWindow();
   }
 

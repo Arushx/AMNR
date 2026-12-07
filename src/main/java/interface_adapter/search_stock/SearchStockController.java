@@ -53,4 +53,13 @@ public class SearchStockController {
   public void execute(String query, String rangeLabel) {
     interactor.execute(new SearchStockInputData(query, RANGES.get(rangeLabel)));
   }
+
+  /**
+   * Opens Pair Analysis with the shown stock as Stock A.
+   *
+   * @param symbol the ticker of the stock being shown
+   */
+  public void switchToPairAnalysis(String symbol) {
+    interactor.switchToPairAnalysis(symbol);
+  }
 }

@@ -23,4 +23,11 @@ public interface SearchStockOutputBoundary {
    * @param errorMessage a message that can be shown to the user
    */
   void prepareFailView(String errorMessage);
+
+  /**
+   * Called when the user wants to compare the shown stock in Pair Analysis.
+   *
+   * @param symbol the ticker to start the comparison with
+   */
+  void switchToPairAnalysisView(String symbol);
 }

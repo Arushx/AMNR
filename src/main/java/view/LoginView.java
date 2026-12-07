@@ -3,6 +3,8 @@ package view;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginViewModel;
 import java.awt.BorderLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JLabel;
@@ -33,13 +35,20 @@ public class LoginView extends JPanel implements PropertyChangeListener {
    *
    * @param controller runs the login use case
    * @param viewModel what the form shows
-   * @param openSignup called when the user wants to create an account
    */
-  public LoginView(LoginController controller, LoginViewModel viewModel, Runnable openSignup) {
+  public LoginView(LoginController controller, LoginViewModel viewModel) {
     super(new BorderLayout());
     this.controller = controller;
     this.viewModel = viewModel;
     viewModel.addPropertyChangeListener(this);
+    // The view manager shows this screen by making it visible; put the cursor in the form then.
+    addComponentListener(
+        new ComponentAdapter() {
+          @Override
+          public void componentShown(ComponentEvent event) {
+            focusFirstField();
+          }
+        });
 
     final TuiButton login =
         new TuiButton(LoginViewModel.LOGIN_BUTTON_LABEL, TuiButton.Style.PRIMARY);
@@ -49,7 +58,7 @@ public class LoginView extends JPanel implements PropertyChangeListener {
 
     final TuiButton toSignup =
         new TuiButton(LoginViewModel.TO_SIGNUP_BUTTON_LABEL, TuiButton.Style.GHOST);
-    toSignup.addActionListener(event -> openSignup.run());
+    toSignup.addActionListener(event -> controller.switchToSignupView());
 
     final AuthForm form = new AuthForm();
     form.addField(LoginViewModel.USERNAME_LABEL, usernameField);
@@ -65,8 +74,8 @@ public class LoginView extends JPanel implements PropertyChangeListener {
         BorderLayout.CENTER);
   }
 
-  /** Puts the cursor in the first empty field; call when the screen is shown. */
-  public void focusFirstField() {
+  /** Puts the cursor in the first empty field. */
+  private void focusFirstField() {
     if (usernameField.getText().isEmpty()) {
       usernameField.requestFocusInWindow();
     } else {

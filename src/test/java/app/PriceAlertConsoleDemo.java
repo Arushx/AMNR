@@ -14,6 +14,8 @@ import interface_adapter.price_alert.SetPriceTargetController;
 import interface_adapter.price_alert.SetPriceTargetPresenter;
 import interface_adapter.price_alert.SimulatePriceController;
 import interface_adapter.price_alert.SimulatePricePresenter;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.pairanalysis.PairAnalysisViewModel;
 import interface_adapter.search_stock.SearchStockController;
 import interface_adapter.search_stock.SearchStockPresenter;
 import interface_adapter.search_stock.SearchStockState;
@@ -82,8 +84,9 @@ public class PriceAlertConsoleDemo {
                       Path.of("data", "listing_status.csv"), client, parser),
                   stockData,
                   historyCache,
-                  new SearchStockPresenter(searchViewModel)));
-      searchViewModel.addListener(() -> printSearch(searchViewModel.getState()));
+                  new SearchStockPresenter(
+                    searchViewModel, new ViewManagerModel(), new PairAnalysisViewModel())));
+      searchViewModel.addPropertyChangeListener(event -> printSearch(searchViewModel.getState()));
     } else {
       historyCache = new CachingPriceHistoryDataAccessObject(new MadeUpHistory());
       searchController = null;
@@ -100,7 +103,7 @@ public class PriceAlertConsoleDemo {
     final SimulatePriceController simulateController =
         new SimulatePriceController(
             new SimulatePriceInteractor(simulations, new SimulatePricePresenter(alertViewModel)));
-    alertViewModel.addListener(() -> printAlert(alertViewModel.getState()));
+    alertViewModel.addPropertyChangeListener(event -> printAlert(alertViewModel.getState()));
 
     // Stand-in for the Swing timer: advance one day per tick while the replay is running.
     final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> {

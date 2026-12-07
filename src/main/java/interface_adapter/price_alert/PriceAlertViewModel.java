@@ -1,7 +1,6 @@
 package interface_adapter.price_alert;
 
-import java.util.ArrayList;
-import java.util.List;
+import interface_adapter.ViewModel;
 
 /**
  * Holds the price alert view's current state and tells listeners when it changes (Observer).
@@ -9,7 +8,7 @@ import java.util.List;
  * <p>Shared by the Set Price Target and Simulate Price presenters, since both update the same
  * screen.
  */
-public class PriceAlertViewModel {
+public class PriceAlertViewModel extends ViewModel {
 
   public static final String VIEW_NAME = "price alert";
 
@@ -36,8 +35,12 @@ public class PriceAlertViewModel {
   /** Replay speeds offered, as days per second. */
   public static final int[] SPEEDS = {1, 5, 20};
 
-  private final List<PriceAlertViewModelListener> listeners = new ArrayList<>();
   private PriceAlertState state = new PriceAlertState();
+
+  /** Creates the view model with no target set. */
+  public PriceAlertViewModel() {
+    super(VIEW_NAME);
+  }
 
   public PriceAlertState getState() {
     return state;
@@ -45,21 +48,5 @@ public class PriceAlertViewModel {
 
   public void setState(PriceAlertState state) {
     this.state = state;
-  }
-
-  /**
-   * Registers a listener to be told about state changes.
-   *
-   * @param listener the view or clock to notify
-   */
-  public void addListener(PriceAlertViewModelListener listener) {
-    listeners.add(listener);
-  }
-
-  /** Tells every listener that the state changed. */
-  public void notifyStateChanged() {
-    for (PriceAlertViewModelListener listener : listeners) {
-      listener.stateChanged();
-    }
   }
 }

@@ -84,6 +84,7 @@ class SearchStockInteractorTest {
     SearchStockOutputData success;
     SearchStockMatchesOutputData matches;
     String error;
+    String pairAnalysisSymbol;
 
     @Override
     public void prepareSuccessView(SearchStockOutputData outputData) {
@@ -98,6 +99,11 @@ class SearchStockInteractorTest {
     @Override
     public void prepareFailView(String errorMessage) {
       error = errorMessage;
+    }
+
+    @Override
+    public void switchToPairAnalysisView(String symbol) {
+      pairAnalysisSymbol = symbol;
     }
   }
 
@@ -369,5 +375,14 @@ class SearchStockInteractorTest {
     assertEquals(List.of(LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 9)), out.getDates());
     assertTrue(out.hasRangeStats());
     assertEquals(10.0, out.getRangeChangePercent(), 1e-9);
+  }
+
+  @Test
+  void switchToPairAnalysisPassesTheSymbolToPresenter() {
+    interactor.switchToPairAnalysis("IBM");
+
+    assertEquals("IBM", presenter.pairAnalysisSymbol);
+    assertNull(presenter.success);
+    assertNull(presenter.error);
   }
 }

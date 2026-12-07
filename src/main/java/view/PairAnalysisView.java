@@ -129,20 +129,20 @@ public class PairAnalysisView extends JPanel implements PropertyChangeListener {
     return PairAnalysisViewModel.VIEW_NAME;
   }
 
-  /**
-   * Puts a ticker in the Stock A field, e.g. when the user chose "Compare in Research".
-   *
-   * @param ticker the symbol
-   */
-  public void setFirstTicker(String ticker) {
-    firstField.setText(ticker);
-    secondField.requestFocusInWindow();
-  }
-
   @Override
   public void propertyChange(PropertyChangeEvent event) {
     // The presenter may run on the background worker thread; Swing must be updated on the EDT.
-    SwingUtilities.invokeLater(this::refresh);
+    if (PairAnalysisViewModel.FIRST_TICKER_PROPERTY.equals(event.getPropertyName())) {
+      SwingUtilities.invokeLater(this::fillFirstTicker);
+    } else {
+      SwingUtilities.invokeLater(this::refresh);
+    }
+  }
+
+  /** Puts the given ticker in Stock A, e.g. after "Compare in Research", and moves to Stock B. */
+  private void fillFirstTicker() {
+    firstField.setText(viewModel.getFirstTicker());
+    secondField.requestFocusInWindow();
   }
 
   /** Builds the top panel: Stock A, Stock B, Analyze, and the error line. */

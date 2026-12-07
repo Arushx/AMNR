@@ -90,14 +90,14 @@ public class RiskReportPresenter implements RiskReportOutputBoundary {
     }
     viewModel.setCharts(labels, List.copyOf(out.getCloses()), drawdowns);
     viewModel.setError(null);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   @Override
   public void prepareFailView(String errorMessage) {
     clearResult();
     viewModel.setError(errorMessage);
-    viewModel.firePropertyChanged();
+    viewModel.firePropertyChange();
   }
 
   /** Puts every tile back to "—" so an old report isn't mistaken for the answer. */

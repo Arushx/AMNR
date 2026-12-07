@@ -16,4 +16,7 @@ public interface SignupOutputBoundary {
    * @param errorMessage why, in words safe to show the user
    */
   void prepareFailView(String errorMessage);
+
+  /** Called when the user wants to log in instead of creating an account. */
+  void switchToLoginView();
 }
